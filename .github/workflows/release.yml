@@ -1,0 +1,101 @@
+name: Build installers
+
+# Push a tag like v1.2.0 to build Windows / macOS / Linux installers and attach them to a GitHub Release.
+# "Run workflow" (manual) builds and self-tests without publishing; installers are kept as workflow artifacts.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --title "Scorekeeper $GITHUB_REF_NAME" --notes-file .github/release-notes.md
+          gh release upload "$GITHUB_REF_NAME" Scorekeeper.html --clobber
+
+  build:
+    needs: [release]
+    if: always() && (needs.release.result == 'success' || needs.release.result == 'skipped')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: --bundles nsis
+            bin: src-tauri/target/release/scorekeeper.exe
+          - os: macos-latest
+            args: --target universal-apple-darwin --bundles dmg
+            bin: src-tauri/target/universal-apple-darwin/release/scorekeeper
+          - os: ubuntu-22.04
+            args: --bundles deb,rpm,appimage
+            bin: src-tauri/target/release/scorekeeper
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xvfb
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+
+      - run: npm ci
+
+      - name: Build
+        run: npx tauri build ${{ matrix.args }}
+
+      - name: Self-test (launch the app, score a game, export Excel)
+        run: |
+          export SCOREKEEPER_DATA_DIR="$RUNNER_TEMP/sk-test"
+          if [ "$RUNNER_OS" = "Linux" ]; then RUN="xvfb-run -a"; else RUN=""; fi
+          $RUN "${{ matrix.bin }}" --selftest || echo "exit code $?"
+          echo "----- selftest.txt -----"
+          cat "$SCOREKEEPER_DATA_DIR/selftest.txt" || true
+          grep -q SELFTEST_DONE "$SCOREKEEPER_DATA_DIR/selftest.txt"
+          ls -R "$SCOREKEEPER_DATA_DIR"
+
+      - name: Collect installers
+        run: |
+          mkdir -p ../out
+          find src-tauri/target -path '*/bundle/*' -type f \
+            \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*-setup.exe' -o -name '*.dmg' \) \
+            -exec cp {} ../out/ \;
+          ls -la ../out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ runner.os }}
+          path: out/*
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" ../out/* --clobber

@@ -402,7 +402,7 @@ const I = {
     teamsChanged: '팀을 삭제하면 그 팀의 기록도 순위에서 빠집니다.', keyHint: '스페이스: 다음 공개 · Esc: 닫기',
     reveal: '하나씩 공개', showAll: '모두 보기', close: '닫기', pts: '점',
     sumPlaces: '등수 합 (낮을수록 좋음)', wins: '승',
-    savedTo: '저장 위치:', macAuto: 'Mac 파일 자동 백업', macDesc: 'Mac 앱: 점수가 바뀔 때마다 문서/Scorekeeper/autosave.json 에 자동 저장됩니다. 백업 파일과 엑셀은 문서/Scorekeeper 폴더에 저장됩니다.',
+    savedTo: '저장 위치:', macAuto: '파일 자동 백업', macDesc: '데스크톱 앱: 점수가 바뀔 때마다 문서/Scorekeeper/autosave.json 에 자동 저장됩니다. 백업 파일과 엑셀은 문서/Scorekeeper 폴더(Backups, Excel)에 저장됩니다.',
     importOk: '불러왔습니다', importFail: '파일을 읽을 수 없습니다',
     prevGame: '이전 게임', nextGame: '다음 게임', toResults: '최종 결과 보기', results: '최종 결과',
     gameN: (a, b) => `${b}개 게임 중 ${a}번째`, notFinishedQ: '아직 종료하지 않은 게임입니다. 어떻게 할까요?', incomplete2: '입력되지 않은 라운드는 0점으로 처리됩니다.',
@@ -466,7 +466,7 @@ const I = {
     teamsChanged: 'Removing a team also removes it from the standings.', keyHint: 'Space: reveal next · Esc: close',
     reveal: 'Reveal one by one', showAll: 'Show all', close: 'Close', pts: 'pts',
     sumPlaces: 'Sum of places (lower is better)', wins: 'wins',
-    savedTo: 'Saved to', macAuto: 'Mac file backup', macDesc: 'Mac app: every change is saved automatically to Documents/Scorekeeper/autosave.json. Backup files and Excel exports go to the Documents/Scorekeeper folder.',
+    savedTo: 'Saved to', macAuto: 'File backup on', macDesc: 'Desktop app: every change is saved automatically to Documents/Scorekeeper/autosave.json. Backup files and Excel exports go to Documents/Scorekeeper (Backups, Excel).',
     importOk: 'Imported', importFail: 'Could not read that file',
     prevGame: 'Previous game', nextGame: 'Next game', toResults: 'See final results', results: 'Final results',
     gameN: (a, b) => `Game ${a} of ${b}`, notFinishedQ: 'This game is not finished yet. What would you like to do?', incomplete2: 'Rounds with no scores count as 0.',
@@ -494,9 +494,17 @@ const ord = n => LANG === 'ko' ? `${n}위` : (n + (['th', 'st', 'nd', 'rd'][(n %
 
 /* ---------- storage ---------- */
 let db = load();
-/* Mac app bridge: present when running inside Scorekeeper.app */
-const NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.native);
-const toNative = msg => { try { window.webkit.messageHandlers.native.postMessage(msg); } catch { } };
+/* Desktop app bridge: Tauri (Windows / macOS / Linux) or the Swift Mac wrapper */
+const TAURI = !!(window.__TAURI__ && window.__TAURI__.core);
+const NATIVE = TAURI || !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.native);
+const toNative = msg => {
+  try {
+    if (!TAURI) return window.webkit.messageHandlers.native.postMessage(msg);
+    const inv = window.__TAURI__.core.invoke;
+    if (msg.type === 'autosave') inv('autosave', { data: msg.data }).catch(err => toast(t('saveFail') + ' ' + err));
+    else if (msg.type === 'file') inv('save_file', { name: msg.name, b64: msg.b64 }).then(p => window.__nativeSaved(p)).catch(err => toast(String(err)));
+  } catch { }
+};
 function load() {
   let a = null; try { a = JSON.parse(localStorage.getItem(STORE)); } catch { }
   const b = window.__nativeDB && window.__nativeDB.events ? window.__nativeDB : null; // copy from ~/Documents/Scorekeeper/autosave.json
@@ -1340,7 +1348,7 @@ function zip(files) {
   return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
 
-window.__test = { db, buildXlsx, H, ui, ev, moveTo, doFinish };
+window.__test = { db, buildXlsx, H, ui, ev, moveTo, doFinish, NATIVE };
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
 ui.savedAt = db.events.length ? Date.now() : 0;
 render();

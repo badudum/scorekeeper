@@ -1,0 +1,30 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Scorekeeper",
+  "version": "1.1.0",
+  "identifier": "org.akcse.scorekeeper",
+  "build": {
+    "frontendDist": "../dist",
+    "beforeBuildCommand": "node scripts/copy-web.mjs",
+    "beforeDevCommand": "node scripts/copy-web.mjs"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["deb", "rpm", "appimage", "nsis", "dmg", "app"],
+    "publisher": "AKCSE",
+    "category": "Utility",
+    "shortDescription": "Scoreboard for team game events",
+    "longDescription": "Scorekeeper keeps score for team-vs-team game events: flexible game setups, game-by-game flow, final results breakdown, undo, Excel export and automatic backups.",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": { "installMode": "currentUser", "languages": ["Korean", "English"], "displayLanguageSelector": false }
+    },
+    "macOS": { "minimumSystemVersion": "10.15" }
+  }
+}
