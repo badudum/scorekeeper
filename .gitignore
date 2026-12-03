@@ -1,0 +1,4 @@
+mac-app/build/
+*.zip
+*.xlsx
+.DS_Store

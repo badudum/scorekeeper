@@ -1,0 +1,1351 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scorekeeper · 점수판</title>
+<style>
+:root{
+  --bg:#f5f6f8; --panel:#fff; --ink:#1d2330; --muted:#667085; --line:#e3e6ec;
+  --accent:#c0392b; --accent-ink:#fff; --accent-soft:#fdecea;
+  --good:#1e8e5a; --good-soft:#e5f6ee; --warn:#b26b00; --warn-soft:#fff4e0;
+  --radius:12px; --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 14px;transition:background .12s,border-color .12s,transform .05s}
+button:hover{border-color:#c5cad3}
+button:active{transform:scale(.98)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+button.primary:hover{filter:brightness(1.07)}
+button.ghost{background:transparent;border-color:transparent}
+button.ghost:hover{background:rgba(0,0,0,.05)}
+button.danger{color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+input[type=text],input[type=number],select{border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:#fff;min-width:0}
+input:focus,select:focus,button:focus-visible{outline:2px solid #8ab4f8;outline-offset:1px}
+header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:10px 18px;flex-wrap:wrap}
+header .brand{font-weight:700;font-size:17px;margin-right:6px;cursor:pointer}
+header .evname{color:var(--muted);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{border:none;background:transparent;padding:8px 12px;border-radius:8px;color:var(--muted);font-weight:500}
+nav button.on{background:var(--accent-soft);color:var(--accent);font-weight:700}
+main{max-width:1180px;margin:0 auto;padding:20px 18px 80px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:17px;margin:0 0 10px}
+h3{font-size:15px;margin:0 0 8px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spread{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+.stack>*+*{margin-top:14px}
+.grid{display:grid;gap:12px}
+.cards{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:8px}
+.card .title{font-weight:700;font-size:16px}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;background:#eef0f4;color:var(--muted)}
+.badge.live{background:var(--warn-soft);color:var(--warn)}
+.badge.done{background:var(--good-soft);color:var(--good)}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px;flex:none}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.02em}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.win td{background:#fff8e1}
+tr.lose td{background:#f3f4f6}
+.tablewrap{overflow-x:auto}
+.play{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+@media (max-width:900px){.play{grid-template-columns:1fr}}
+.rounds{display:flex;gap:6px;flex-wrap:wrap}
+.rounds button{min-width:46px;padding:6px 10px}
+.rounds button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.rounds button.filled:not(.on){border-color:var(--good);color:var(--good)}
+.teamrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.teamrow:last-child{border-bottom:none}
+.teamrow .name{flex:1;font-weight:600;min-width:80px}
+.teamrow .val{width:80px;text-align:center}
+.teamrow .tot{width:64px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.big{font-size:17px;min-width:52px;padding:10px 12px;font-weight:700}
+.tbtns{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.tbtn{padding:18px 10px;font-size:17px;font-weight:700;border-width:2px;border-radius:12px;position:relative}
+.tbtn.sel{background:var(--good);border-color:var(--good);color:#fff}
+.tbtn.out{opacity:.4;text-decoration:line-through}
+.tbtn .tag{position:absolute;top:6px;right:8px;font-size:12px;font-weight:700}
+.summary{background:#f8f9fb;border:1px dashed #cfd4dc;border-radius:10px;padding:10px 12px;font-size:14px}
+.opt{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.opt label{border:2px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;display:block;background:#fff}
+.opt label.on{border-color:var(--accent);background:var(--accent-soft)}
+.opt input{display:none}
+.opt b{display:block}
+.opt span{font-size:12.5px;color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:4px}
+.field>span{font-size:13px;font-weight:600;color:var(--muted)}
+.step{display:flex;gap:10px;align-items:baseline}
+.step .n{flex:none;width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;font-size:13px;font-weight:700;display:grid;place-items:center}
+.bracket{display:flex;gap:22px;overflow-x:auto;padding-bottom:6px}
+.bcol{display:flex;flex-direction:column;justify-content:space-around;gap:14px;min-width:170px}
+.match{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.match button{display:block;width:100%;text-align:left;border:none;border-radius:0;padding:9px 12px;font-weight:600}
+.match button+button{border-top:1px solid var(--line)}
+.match button.w{background:var(--good);color:#fff}
+.match button.l{color:var(--muted);text-decoration:line-through}
+.match button.empty{color:#aab0bb;font-weight:400;cursor:default}
+.loglist{list-style:none;margin:0;padding:0}
+.loglist li{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.loglist .when{color:var(--muted);font-size:12px;width:64px;flex:none;font-variant-numeric:tabular-nums}
+.loglist .what{flex:1}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:50;display:flex;gap:12px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.toast button{background:transparent;color:#ffd27a;border:none;padding:0;font-weight:700}
+.modalbg{position:fixed;inset:0;background:rgba(16,24,40,.45);display:grid;place-items:center;z-index:40;padding:16px}
+.modal{background:#fff;border-radius:14px;padding:20px;max-width:460px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.modal .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.proj{position:fixed;inset:0;background:#111522;color:#fff;z-index:30;display:flex;flex-direction:column;padding:4vh 6vw;overflow:auto}
+.proj h1{font-size:4.4vh;text-align:center;margin-bottom:3vh}
+.proj .prow{display:flex;align-items:center;gap:2.4vw;padding:1.4vh 2vw;border-radius:14px;margin-bottom:1.1vh;background:#1c2234;font-size:4vh;transition:opacity .3s}
+.proj .prow.win{background:linear-gradient(90deg,#7a5b00,#3b2f0a);}
+.proj .prow.hidden{opacity:.12}
+.proj .prow .r{width:3.4em;font-weight:800;text-align:center}
+.proj .prow .n{flex:1;font-weight:700}
+.proj .prow .s{font-weight:800;font-variant-numeric:tabular-nums}
+.proj .pctl{position:fixed;bottom:14px;right:14px;display:flex;gap:8px}
+.proj .pctl button{background:#2a3149;color:#fff;border-color:#3a4260}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+.winbox{border:2px solid var(--good);background:var(--good-soft);border-radius:12px;padding:12px 14px;font-weight:600}
+.colorpick{width:36px;height:32px;padding:0;border:1px solid var(--line);border-radius:8px;background:none}
+.kbd{font-family:ui-monospace,monospace;font-size:12px;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.flowbar{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;box-shadow:var(--shadow);flex-wrap:wrap}
+.flowbar>button{font-weight:700}
+.steps{flex:1;display:flex;gap:0;justify-content:center;align-items:center;flex-wrap:wrap;min-width:200px}
+.stepdot{width:34px;height:34px;padding:0;border-radius:50%;font-weight:700;flex:none}
+.stepdot.done{background:var(--good-soft);border-color:var(--good);color:var(--good)}
+.stepdot.cur{background:var(--ink);color:#fff;border-color:var(--ink);box-shadow:0 0 0 3px #c9cfda}
+.stepline{width:14px;height:2px;background:var(--line);flex:none}
+.actbar{display:flex;gap:10px;align-items:center;padding:10px;background:#f8f9fb;border:1px solid var(--line);border-radius:10px;flex-wrap:wrap}
+.actbar button{font-weight:700;padding:10px 18px;font-size:15px}
+.act-reset{color:var(--accent);border-color:#efc2bd}
+.grip{cursor:grab;font-size:22px;color:var(--muted);user-select:none;line-height:1;padding:2px}
+.grip:active{cursor:grabbing}
+.ordnum{width:54px;text-align:center;font-weight:700;padding:5px 4px!important}
+.gcard .title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gcard.over{outline:3px dashed var(--accent);outline-offset:2px}
+.gcard.dragging{opacity:.35}
+.savebadge{font-size:12px;color:var(--good);white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px}
+.barrow{display:flex;align-items:center;gap:12px}
+.barrow .bl{width:120px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barrow .bt{width:48px;text-align:right;font-variant-numeric:tabular-nums}
+.sbar{display:flex;height:26px;border-radius:6px;overflow:hidden;background:#eef0f4;flex:1}
+.sbar span{height:100%;border-right:1px solid rgba(255,255,255,.6)}
+.adjseg{background:repeating-linear-gradient(45deg,#9aa1ad 0 4px,#c4c9d1 4px 8px)!important}
+table.bd td{padding:5px 4px;font-size:14px}
+table.bd tr.tot td{border-top:2px solid var(--ink);border-bottom:none;font-weight:700}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* =====================================================================
+   CORE: pure scoring logic (no DOM). Everything is derived from the
+   action log, so undo = remove an action.
+   ===================================================================== */
+const Core = (() => {
+  const METHODS = ['points','winner','placement','measure','elim','bracket'];
+  const ROUNDED = ['points','winner','placement','measure'];
+
+  function lastBy(acts, type, keyFn) {
+    const m = new Map();
+    for (const a of acts) if (a.type === type) m.set(keyFn(a), a);
+    return m;
+  }
+  function isFinished(ev, g) {
+    let f = false;
+    for (const a of ev.actions) if (a.g === g.id && (a.type === 'finish' || a.type === 'reopen' || a.type === 'resetGame')) f = a.type === 'finish';
+    return f;
+  }
+  function gameActs(ev, g) { // everything after the last "reset game"
+    const a = ev.actions.filter(x => x.g === g.id); let i = -1; a.forEach((x, k) => { if (x.type === 'resetGame') i = k; }); return a.slice(i + 1);
+  }
+  function lastRound(acts, type) { // last entry per round, honouring "reset round"
+    const m = new Map(); for (const a of acts) { if (a.type === type) m.set(a.r, a); else if (a.type === 'clearRound') m.delete(a.r); } return m;
+  }
+
+  /* Competition ranking (1,1,3). null scores rank last, shared. */
+  function rank(teamIds, score, higher) {
+    const has = teamIds.filter(t => score[t] != null), none = teamIds.filter(t => score[t] == null);
+    has.sort((a, b) => higher ? score[b] - score[a] : score[a] - score[b]);
+    const rows = []; let prev = undefined, r = 0;
+    has.forEach((t, i) => { if (score[t] !== prev) { r = i + 1; prev = score[t]; } rows.push({ tid: t, score: score[t], rank: r }); });
+    const lastR = has.length + 1;
+    none.forEach(t => rows.push({ tid: t, score: null, rank: lastR }));
+    return rows;
+  }
+
+  function placesFromOrder(order) { // order: [[t],[t2,t3],...] → {t:place}
+    const p = {}; let pos = 1;
+    for (const grp of order) { for (const t of grp) p[t] = pos; pos += grp.length; }
+    return p;
+  }
+
+  function roundsUsed(acts) {
+    let m = -1; for (const a of acts) if (typeof a.r === 'number') m = Math.max(m, a.r); return m + 1;
+  }
+
+  /* Bracket helpers */
+  function seedOrder(P) { let s = [1]; while (s.length < P) { const n = s.length * 2; s = s.flatMap(x => [x, n + 1 - x]); } return s; }
+  function bracket(ev, g, acts) {
+    const start = [...acts].reverse().find(a => a.type === 'bracketStart');
+    if (!start) return null;
+    const valid = t => t && ev.teams.some(x => x.id === t);
+    let seeds, order, P;
+    if (start.slots) { // manual matchups: explicit first-round positions (null = bye)
+      order = start.slots.map(t => valid(t) ? t : null); P = order.length; seeds = order.filter(Boolean);
+    } else {
+      seeds = start.seeds.filter(valid);
+      P = 1; while (P < seeds.length) P *= 2; if (P < 2) P = 2;
+      order = seedOrder(P).map(s => s <= seeds.length ? seeds[s - 1] : null);
+    }
+    const R = Math.log2(P);
+    const wins = lastBy(acts, 'matchWin', a => a.m);
+    const rounds = []; let entrants = order;
+    const reached = {}; seeds.forEach(t => reached[t] = R); // alive teams share the top score until they lose
+    for (let r = 0; r < R; r++) {
+      const ms = []; const next = [];
+      for (let i = 0; i < entrants.length; i += 2) {
+        const a = entrants[i], b = entrants[i + 1], id = `r${r}m${i / 2}`;
+        let w = null, bye = false;
+        if (a && !b && r === 0) { w = a; bye = true; } else if (!a && b && r === 0) { w = b; bye = true; }
+        else if (a && b) { const act = wins.get(id); if (act && (act.t === a || act.t === b)) w = act.t; }
+        ms.push({ id, a, b, w, bye });
+        if (w && !bye) { const l = w === a ? b : a; if (l) reached[l] = r; }
+        next.push(w);
+      }
+      rounds.push(ms); entrants = next;
+    }
+    const champion = rounds[R - 1][0].w;
+    return { rounds, R, reached, champion, seeds };
+  }
+
+  /* Compute one game: scores, ranking and per-round data */
+  function compute(ev, g) {
+    const tids = ev.teams.map(t => t.id);
+    const acts = gameActs(ev, g);
+    const score = {}; let higher = true; const info = {};
+    tids.forEach(t => score[t] = null);
+    const o = g.opts || {};
+    if (g.method === 'points') {
+      const per = {}; // r -> t -> val
+      for (const a of acts) {
+        if (a.type === 'points') { per[a.r] = per[a.r] || {}; per[a.r][a.t] = (per[a.r][a.t] || 0) + a.d; score[a.t] = (score[a.t] || 0) + a.d; }
+        else if (a.type === 'clearRound' && per[a.r]) { for (const t in per[a.r]) score[t] -= per[a.r][t]; delete per[a.r]; }
+      }
+      info.per = per;
+    } else if (g.method === 'winner') {
+      const w = lastRound(acts, 'winners'); const per = {}; const pts = num(o.winPts, 1);
+      for (const [r, a] of w) { per[r] = a.ts2 || a.teams; for (const t of a.teams) score[t] = (score[t] || 0) + pts; }
+      info.per = per;
+    } else if (g.method === 'placement') {
+      higher = false;
+      const w = lastRound(acts, 'placement'); const per = {};
+      for (const [r, a] of w) {
+        const order = a.order.filter(gr => gr.length);
+        if (!order.length) continue;
+        per[r] = order;
+        const p = placesFromOrder(order); const placed = Object.keys(p).length;
+        for (const t of tids) score[t] = (score[t] || 0) + (p[t] != null ? p[t] : placed + 1);
+      }
+      info.per = per;
+    } else if (g.method === 'measure') {
+      const dir = o.dir || 'high'; higher = dir === 'high';
+      const vals = new Map();
+      for (const a of acts) { if (a.type === 'value') vals.set(a.r + '|' + a.t, a); else if (a.type === 'clearRound') for (const k of [...vals.keys()]) if (k.startsWith(a.r + '|')) vals.delete(k); }
+      const tg = lastBy(acts, 'target', a => a.r);
+      const per = {}, targets = {};
+      for (const [r, a] of tg) targets[r] = a.v;
+      for (const [, a] of vals) { if (a.v == null) continue; per[a.r] = per[a.r] || {}; per[a.r][a.t] = a.v; }
+      for (const r in per) for (const t in per[r]) {
+        let m = per[r][t];
+        if (dir === 'target') { if (targets[r] == null) continue; m = Math.abs(m - targets[r]); }
+        if (score[t] == null) score[t] = m;
+        else if ((o.agg || 'sum') === 'sum') score[t] += m;
+        else score[t] = higher ? Math.max(score[t], m) : Math.min(score[t], m);
+      }
+      info.per = per; info.targets = targets;
+    } else if (g.method === 'elim') {
+      let step = 0; const outAt = {};
+      for (const a of acts) if (a.type === 'out') {
+        if (!a.same || step === 0) step++;
+        if (outAt[a.t] == null) outAt[a.t] = step;
+      }
+      const any = Object.keys(outAt).length > 0;
+      for (const t of tids) score[t] = any ? (outAt[t] != null ? outAt[t] : 1e9) : null;
+      info.outAt = outAt; info.alive = tids.filter(t => outAt[t] == null);
+      info.order = acts.filter(a => a.type === 'out');
+    } else if (g.method === 'bracket') {
+      const b = bracket(ev, g, acts); info.bracket = b;
+      if (b && b.seeds.some(t => b.reached[t] < b.R)) for (const t of tids) score[t] = b.reached[t] != null ? b.reached[t] : null;
+    }
+    if ((g.method === 'points' || g.method === 'winner') && Object.keys(info.per).length)
+      for (const t of tids) if (score[t] == null) score[t] = 0;
+    const rows = rank(tids, score, higher);
+    const nRounds = g.rounds?.mode === 'single' ? 1 : g.rounds?.mode === 'fixed' ? Math.max(1, num(g.rounds.count, 1)) : Math.max(1, roundsUsed(acts));
+    return { rows, score, higher, info, acts, nRounds, finished: isFinished(ev, g) };
+  }
+
+  function roundFilled(g, c, r) {
+    const p = c.info.per || {};
+    if (g.method === 'measure') return p[r] && Object.keys(p[r]).length > 0;
+    return p[r] != null && (Array.isArray(p[r]) ? p[r].length > 0 : Object.keys(p[r]).length > 0);
+  }
+
+  function isComplete(ev, g, c) {
+    if (g.method === 'elim') return c.info.alive.length <= 1;
+    if (g.method === 'bracket') return !!(c.info.bracket && c.info.bracket.champion);
+    if (g.rounds.mode === 'open') return c.nRounds > 0 && roundFilled(g, c, 0);
+    for (let r = 0; r < c.nRounds; r++) if (!roundFilled(g, c, r)) return false;
+    return true;
+  }
+
+  /* Reward: game ranking → event points */
+  function reward(ev, g, c) {
+    const out = {}; const rw = g.reward || { mode: 'rank' };
+    const anyScore = c.rows.some(x => x.score != null);
+    for (const row of c.rows) {
+      let p = 0;
+      if (!anyScore) p = 0;
+      else if (rw.mode === 'rank') p = num((rw.table || [])[row.rank - 1], 0);
+      else if (rw.mode === 'winners') p = row.rank <= num(rw.n, 1) && row.score != null ? num(rw.pts, 0) : num(rw.other, 0);
+      else if (rw.mode === 'raw') p = row.score || 0;
+      out[row.tid] = p;
+    }
+    return out;
+  }
+
+  /* Overall standings */
+  function standings(ev, includeLive) {
+    const tids = ev.teams.map(t => t.id); const per = {}; const total = {}; const adj = {};
+    tids.forEach(t => { total[t] = 0; adj[t] = 0; });
+    for (const g of ev.games) {
+      const c = compute(ev, g);
+      const counted = c.finished || includeLive;
+      const r = reward(ev, g, c); per[g.id] = { counted, finished: c.finished, pts: r };
+      if (counted) for (const t of tids) total[t] += r[t] || 0;
+    }
+    for (const a of ev.actions) if (a.type === 'adjust' && total[a.t] != null) { adj[a.t] += a.d; total[a.t] += a.d; }
+    const rows = rank(tids, total, true);
+    const maxR = Math.max(...rows.map(r => r.rank));
+    return { rows, per, total, adj, maxR, anyFinished: ev.games.some(g => per[g.id].finished) };
+  }
+
+  function num(v, d) { const n = Number(v); return v === '' || v == null || isNaN(n) ? d : n; }
+
+  function bracketSize(n) { let P = 2; while (P < n) P *= 2; return P; }
+  return { gameActs, bracketSize, METHODS, ROUNDED, compute, reward, standings, rank, isFinished, isComplete, roundFilled, bracket, seedOrder, num };
+})();
+
+if (typeof module !== 'undefined') { module.exports = Core; }
+else {
+/* =====================================================================
+   APP: UI, i18n, storage, export
+   ===================================================================== */
+const STORE = 'scorekeeper.v1';
+const COLORS = ['#e53935','#fb8c00','#fdd835','#43a047','#1e88e5','#3949ab','#8e24aa','#00897b','#6d4c41','#546e7a','#d81b60','#7cb342'];
+const uid = () => Math.random().toString(36).slice(2, 10);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = v => v == null ? '–' : (Math.round(v * 100) / 100).toString();
+
+/* ---------- i18n ---------- */
+const I = {
+  ko: {
+    app: '점수판', games: '게임', board: '순위표', setup: '팀·설정', log: '기록', events: '행사 목록',
+    newEvent: '새 행사', fromTemplate: '크리스마스 템플릿으로 시작', blankEvent: '빈 행사로 시작', importFile: '백업 파일 불러오기',
+    open: '열기', del: '삭제', copySetup: '설정만 복사', noEvents: '저장된 행사가 없습니다.', eventName: '행사 이름',
+    addGame: '+ 게임 추가', noGames: '아직 게임이 없습니다. 게임을 추가하세요.', notStarted: '시작 전', inProgress: '진행 중', finished: '완료',
+    play: '점수 입력', edit: '설정', up: '↑', down: '↓', round: '라운드', rounds: '라운드',
+    back: '← 게임 목록', undo: '되돌리기', finishGame: '게임 종료', reopen: '다시 열기', gameRank: '이 게임 순위', team: '팀', score: '점수', reward: '획득 점수', rankCol: '순위',
+    addRound: '+ 라운드', clearRound: '이 라운드 지우기', noWinner: '승자 없음',
+    method: { points: '점수 입력', winner: '승리팀 선택', placement: '등수 매기기', measure: '기록 입력', elim: '탈락전', bracket: '토너먼트' },
+    methodDesc: {
+      points: '라운드마다 팀별 점수를 +/− 또는 숫자로 입력', winner: '라운드마다 이긴 팀을 탭', placement: '들어온 순서대로 팀을 탭',
+      measure: '시간·개수·무게 등 숫자를 입력', elim: '탈락한 팀을 탭, 마지막까지 남은 팀이 1등', bracket: '1:1 대진표, 이긴 팀을 탭'
+    },
+    methodEx: { points: '예: 퀴즈, 노래 맞히기', winner: '예: 몸으로 말해요', placement: '예: 이어달리기', measure: '예: 줄넘기 개수, 무게 맞히기', elim: '예: 눈치게임', bracket: '예: 줄다리기, 피구' },
+    s1: '라운드마다 무엇을 기록하나요?', s2: '라운드는 몇 번인가요?', s3: '게임 결과를 전체 점수로 어떻게 바꾸나요?',
+    single: '한 번(단판)', fixed: '정해진 횟수', open: '끝날 때까지(자유)', count: '횟수',
+    rwRank: '순위별 점수', rwRankD: '1등 7점, 2등 6점 …처럼 순위대로', rwWin: '상위 팀만 같은 점수', rwWinD: '1등(또는 상위 N팀) 모두 같은 점수', rwRaw: '게임 점수 그대로', rwRawD: '게임에서 얻은 점수를 그대로 더함',
+    topN: '상위 몇 팀?', ptsEach: '팀당 점수', others: '나머지 팀', rankPts: '순위별 점수표',
+    quick: '빠른 버튼 점수 (쉼표로 구분)', winPts: '한 라운드 승리 점수', multiWin: '한 라운드에 여러 팀 승리 가능',
+    dir: '어떤 기록이 좋은가요?', high: '높을수록 좋음', low: '낮을수록 좋음 (시간 등)', target: '목표값에 가까울수록', agg: '여러 라운드는?', sum: '합계', best: '최고 기록', unit: '단위 (선택)',
+    seeding: '대진 순서', seedStand: '현재 전체 순위대로', seedRandom: '무작위', seedList: '팀 목록 순서',
+    save: '저장', cancel: '취소', gameName: '게임 이름', newGame: '새 게임', editGame: '게임 설정',
+    lockNote: '이미 점수가 입력되어 방식은 바꿀 수 없습니다. 바꾸려면 아래에서 이 게임 점수를 모두 지우세요.',
+    clearGame: '이 게임 점수 모두 지우기', deleteGame: '게임 삭제', quickStart: '빠른 시작', custom: '직접 설정',
+    tpl: { quiz: '퀴즈', pick: '승리팀 선택', race: '달리기·릴레이', record: '기록 대결', guess: '가까이 맞히기', last: '최후의 1팀', tourney: '토너먼트' },
+    total: '총점', adj: '보너스/감점', overall: '전체 순위', includeLive: '진행 중인 게임도 미리 반영', projector: '발표 화면',
+    winner: '우승', loser: '꼴찌', tiedWith: '공동', addAdj: '보너스/감점 추가', amount: '점수', reason: '사유', add: '추가',
+    teams: '팀', addTeam: '+ 팀 추가', defaultTable: '기본 순위별 점수표', applyAll: '모든 순위형 게임에 적용', teamName: '팀 이름',
+    backup: '백업 저장', exportX: '엑셀로 내보내기', lang: 'English',
+    undone: '되돌렸습니다', saved: '저장됨', nothingUndo: '되돌릴 기록이 없습니다',
+    confirmDel: '정말 삭제할까요? 되돌릴 수 없습니다.', yes: '확인', no: '취소',
+    incomplete: '아직 입력되지 않은 라운드가 있습니다. 그래도 종료할까요? (빈 라운드는 0점 처리)',
+    finishedNote: '종료된 게임입니다. 수정하려면 "다시 열기"를 누르세요.',
+    startBracket: '대진표 만들기', champion: '우승', bye: '부전승', tbd: '미정',
+    tapOrder: '들어온 순서대로 팀을 탭하세요. 다시 탭하면 빠집니다.', tieMode: '다음 탭은 앞 팀과 공동 순위', place: '위',
+    tapOut: '탈락한 팀을 탭하세요.', sameTime: '앞 팀과 동시 탈락(공동 순위)', outOrder: '탈락 순서', alive: '생존', lastStanding: '최후의 팀',
+    targetVal: '이 라운드 정답(목표값)', diff: '차이',
+    tapWinner: '이긴 팀을 탭하세요.', tapWinners: '이긴 팀들을 탭하세요 (여러 팀 가능).',
+    logEmpty: '아직 기록이 없습니다.', removed: '삭제했습니다', all: '전체',
+    rankRule: '동점은 공동 순위로 같은 점수를 받습니다.', countedOnly: '종료된 게임만 반영됩니다.',
+    teamsChanged: '팀을 삭제하면 그 팀의 기록도 순위에서 빠집니다.', keyHint: '스페이스: 다음 공개 · Esc: 닫기',
+    reveal: '하나씩 공개', showAll: '모두 보기', close: '닫기', pts: '점',
+    sumPlaces: '등수 합 (낮을수록 좋음)', wins: '승',
+    savedTo: '저장 위치:', macAuto: 'Mac 파일 자동 백업', macDesc: 'Mac 앱: 점수가 바뀔 때마다 문서/Scorekeeper/autosave.json 에 자동 저장됩니다. 백업 파일과 엑셀은 문서/Scorekeeper 폴더에 저장됩니다.',
+    importOk: '불러왔습니다', importFail: '파일을 읽을 수 없습니다',
+    prevGame: '이전 게임', nextGame: '다음 게임', toResults: '최종 결과 보기', results: '최종 결과',
+    gameN: (a, b) => `${b}개 게임 중 ${a}번째`, notFinishedQ: '아직 종료하지 않은 게임입니다. 어떻게 할까요?', incomplete2: '입력되지 않은 라운드는 0점으로 처리됩니다.',
+    skipFinish: '종료하지 않고 이동', finishNext: '종료하고 다음으로', resetRound: '라운드 초기화', resetGame: '게임 초기화',
+    resetGameQ: '이 게임의 모든 점수를 지울까요? (되돌리기로 복구할 수 있습니다)', startFlow: '1번 게임부터 시작', continueFlow: n => `이어서 진행 (${n}번 게임)`,
+    dragHint: '끌어서 순서 변경', orderLbl: '순서', orderHint: '⠿ 를 끌어서 순서를 바꾸거나, 번호 칸에 원하는 순서를 입력하세요.',
+    breakdown: '팀별 점수 내역', notCounted: '미반영', unfinishedWarn: '아직 종료되지 않은 게임 (점수 미반영):', backToGame: '마지막 게임으로',
+    backupTitle: '백업', autoSaveOn: '브라우저 자동 저장: 항상 켜짐. 새로고침하거나 창을 닫아도 그대로 남습니다.', lastSaved: '마지막 저장',
+    fsConnect: '백업 파일 연결하기', fsOn: '백업 파일에 자동 저장 중', fsNeeds: '파일 백업 다시 켜기', fsFile: '연결된 파일',
+    fsUnsupported: '이 브라우저는 파일 자동 저장을 지원하지 않습니다 (Chrome·Edge에서 가능). 대신 게임이 끝날 때마다 백업 파일을 자동으로 내려받습니다.',
+    fsDesc: '컴퓨터에 있는 파일 하나에, 점수가 바뀔 때마다 자동으로 저장합니다 (Chrome·Edge).', autoDl: '게임 종료 시 백업 파일 자동 다운로드',
+    backupNow: '지금 백업 파일 저장', snaps: '복원 지점 (자동 스냅샷)', snapsDesc: '2분마다, 그리고 게임이 끝날 때마다 자동으로 만들어집니다.',
+    restore: '복원', restoreQ: '이 시점으로 되돌릴까요? 지금 상태도 복원 지점으로 저장됩니다.', entries: '개 기록', saveFail: '저장 실패! 지금 백업 파일을 저장하세요.',
+    beforeRestore: '복원 전', gameEnd: '게임 종료', noSnaps: '아직 복원 지점이 없습니다.', fromGames: '게임별', fsResumeHint: '브라우저를 다시 열면 파일 접근 허락이 한 번 더 필요합니다.',
+    tools: '도구', rng: '랜덤 숫자 뽑기', min: '최소', max: '최대', howMany: '몇 개', noRepeat: '중복 없이', generate: '뽑기', history: '최근 기록',
+    shuffle: '팀 순서 랜덤 섞기', shuffleD: '발표 순서, 게임 순서 등을 정할 때', doShuffle: '섞기',
+    makeTourney: '토너먼트 만들기', makeTourneyD: '토너먼트 게임을 새로 만들고 대진을 정합니다.', seedManual: '직접 대진 정하기',
+    manualHint: '각 경기에 들어갈 팀을 고르세요. 팀 수가 2의 거듭제곱이 아니면 일부 경기는 부전승입니다.', match: '경기',
+    slotErr: '모든 팀을 한 번씩만 넣고, 부전승끼리 붙는 경기가 없게 해주세요.', rangeErr: '범위 안의 숫자가 부족합니다.', create: '만들기',
+  },
+  en: {
+    app: 'Scorekeeper', games: 'Games', board: 'Leaderboard', setup: 'Teams & Setup', log: 'Log', events: 'Events',
+    newEvent: 'New event', fromTemplate: 'Start from Christmas template', blankEvent: 'Start blank', importFile: 'Import backup file',
+    open: 'Open', del: 'Delete', copySetup: 'Copy setup only', noEvents: 'No saved events yet.', eventName: 'Event name',
+    addGame: '+ Add game', noGames: 'No games yet. Add one to get started.', notStarted: 'Not started', inProgress: 'In progress', finished: 'Finished',
+    play: 'Score', edit: 'Settings', up: '↑', down: '↓', round: 'Round', rounds: 'Rounds',
+    back: '← Games', undo: 'Undo', finishGame: 'Finish game', reopen: 'Reopen', gameRank: 'Game ranking', team: 'Team', score: 'Score', reward: 'Earns', rankCol: 'Rank',
+    addRound: '+ Round', clearRound: 'Clear this round', noWinner: 'No winner',
+    method: { points: 'Points', winner: 'Pick winner', placement: 'Finish order', measure: 'Record a number', elim: 'Elimination', bracket: 'Tournament' },
+    methodDesc: {
+      points: 'Each round, give teams points with +/− or type a number', winner: 'Each round, tap the team that won', placement: 'Tap teams in the order they finished',
+      measure: 'Enter a time, count, weight…', elim: 'Tap teams as they are knocked out; last one standing wins', bracket: '1-vs-1 bracket, tap each match winner'
+    },
+    methodEx: { points: 'e.g. quiz, name that song', winner: 'e.g. charades', placement: 'e.g. relay race', measure: 'e.g. jump-rope count, weight guess', elim: 'e.g. musical chairs', bracket: 'e.g. tug of war' },
+    s1: 'What do you record each round?', s2: 'How many rounds?', s3: 'How does the game result turn into event points?',
+    single: 'Just once', fixed: 'Set number', open: 'Open-ended', count: 'Count',
+    rwRank: 'Points by rank', rwRankD: '1st gets 7, 2nd gets 6 … by rank', rwWin: 'Top team(s) get equal points', rwWinD: 'Winner (or top N) all get the same', rwRaw: 'Carry game score', rwRawD: 'Add the game score directly',
+    topN: 'How many top teams?', ptsEach: 'Points each', others: 'Everyone else', rankPts: 'Points per rank',
+    quick: 'Quick-button values (comma separated)', winPts: 'Points per round win', multiWin: 'Allow several winners per round',
+    dir: 'Which result is better?', high: 'Higher is better', low: 'Lower is better (e.g. time)', target: 'Closest to a target', agg: 'Across rounds use', sum: 'Total', best: 'Best result', unit: 'Unit (optional)',
+    seeding: 'Seeding', seedStand: 'Current overall standings', seedRandom: 'Random', seedList: 'Team list order',
+    save: 'Save', cancel: 'Cancel', gameName: 'Game name', newGame: 'New game', editGame: 'Game settings',
+    lockNote: 'Scores already exist, so the method is locked. Clear this game\'s scores below to change it.',
+    clearGame: 'Clear all scores for this game', deleteGame: 'Delete game', quickStart: 'Quick start', custom: 'Custom',
+    tpl: { quiz: 'Quiz', pick: 'Pick winner', race: 'Race / relay', record: 'Best record', guess: 'Closest guess', last: 'Last team standing', tourney: 'Tournament' },
+    total: 'Total', adj: 'Bonus/penalty', overall: 'Overall standings', includeLive: 'Preview games in progress', projector: 'Projector',
+    winner: 'Winner', loser: 'Last place', tiedWith: 'tied', addAdj: 'Add bonus / penalty', amount: 'Points', reason: 'Reason', add: 'Add',
+    teams: 'Teams', addTeam: '+ Add team', defaultTable: 'Default points per rank', applyAll: 'Apply to all rank-based games', teamName: 'Team name',
+    backup: 'Save backup', exportX: 'Export to Excel', lang: '한국어',
+    undone: 'Undone', saved: 'Saved', nothingUndo: 'Nothing to undo',
+    confirmDel: 'Delete this? This cannot be undone.', yes: 'OK', no: 'Cancel',
+    incomplete: 'Some rounds have no scores yet. Finish anyway? (Empty rounds count as 0.)',
+    finishedNote: 'This game is finished. Press "Reopen" to change it.',
+    startBracket: 'Create bracket', champion: 'Champion', bye: 'Bye', tbd: 'TBD',
+    tapOrder: 'Tap teams in the order they finished. Tap again to remove.', tieMode: 'Next tap ties with previous', place: '',
+    tapOut: 'Tap the team that is out.', sameTime: 'Out at the same time as previous (shared rank)', outOrder: 'Order out', alive: 'Still in', lastStanding: 'Last team standing',
+    targetVal: 'Target (correct answer) for this round', diff: 'off by',
+    tapWinner: 'Tap the team that won.', tapWinners: 'Tap the winning teams (several allowed).',
+    logEmpty: 'Nothing recorded yet.', removed: 'Removed', all: 'All',
+    rankRule: 'Ties share the same rank and points.', countedOnly: 'Only finished games count.',
+    teamsChanged: 'Removing a team also removes it from the standings.', keyHint: 'Space: reveal next · Esc: close',
+    reveal: 'Reveal one by one', showAll: 'Show all', close: 'Close', pts: 'pts',
+    sumPlaces: 'Sum of places (lower is better)', wins: 'wins',
+    savedTo: 'Saved to', macAuto: 'Mac file backup', macDesc: 'Mac app: every change is saved automatically to Documents/Scorekeeper/autosave.json. Backup files and Excel exports go to the Documents/Scorekeeper folder.',
+    importOk: 'Imported', importFail: 'Could not read that file',
+    prevGame: 'Previous game', nextGame: 'Next game', toResults: 'See final results', results: 'Final results',
+    gameN: (a, b) => `Game ${a} of ${b}`, notFinishedQ: 'This game is not finished yet. What would you like to do?', incomplete2: 'Rounds with no scores count as 0.',
+    skipFinish: 'Go without finishing', finishNext: 'Finish and continue', resetRound: 'Reset round', resetGame: 'Reset game',
+    resetGameQ: 'Clear all scores in this game? (You can Undo this.)', startFlow: 'Start from game 1', continueFlow: n => `Continue (game ${n})`,
+    dragHint: 'Drag to reorder', orderLbl: 'Order', orderHint: 'Drag ⠿ to reorder, or type a position number in the box.',
+    breakdown: 'Where each team\'s points came from', notCounted: 'not counted', unfinishedWarn: 'Not finished yet (not counted):', backToGame: 'Back to last game',
+    backupTitle: 'Backup', autoSaveOn: 'Browser autosave: always on. Survives refreshing or closing the window.', lastSaved: 'Last saved',
+    fsConnect: 'Connect a backup file', fsOn: 'Auto-saving to backup file', fsNeeds: 'Turn file backup back on', fsFile: 'Connected file',
+    fsUnsupported: 'This browser cannot auto-save to a file (Chrome and Edge can). Instead, a backup file is downloaded automatically whenever a game finishes.',
+    fsDesc: 'Every change is written automatically to a file on your computer (Chrome/Edge).', autoDl: 'Download a backup file automatically when a game finishes',
+    backupNow: 'Save backup file now', snaps: 'Restore points (automatic snapshots)', snapsDesc: 'Made automatically every 2 minutes and whenever a game finishes.',
+    restore: 'Restore', restoreQ: 'Go back to this point? The current state is saved as a restore point first.', entries: ' entries', saveFail: 'Save failed! Save a backup file now.',
+    beforeRestore: 'Before restore', gameEnd: 'Game finished', noSnaps: 'No restore points yet.', fromGames: 'By game', fsResumeHint: 'After reopening the browser, it asks once more for permission to write the file.',
+    tools: 'Tools', rng: 'Random number', min: 'Min', max: 'Max', howMany: 'How many', noRepeat: 'No repeats', generate: 'Generate', history: 'Recent',
+    shuffle: 'Shuffle team order', shuffleD: 'For deciding who goes first, game order, etc.', doShuffle: 'Shuffle',
+    makeTourney: 'Tournament maker', makeTourneyD: 'Creates a new tournament game and sets its matchups.', seedManual: 'Set matchups manually',
+    manualHint: 'Pick the teams for each match. If the team count is not a power of two, some matches are byes.', match: 'Match',
+    slotErr: 'Use every team exactly once, and don\'t pair two byes together.', rangeErr: 'Not enough numbers in that range.', create: 'Create',
+  }
+};
+let LANG = localStorage.getItem(STORE + '.lang') || 'ko';
+const t = k => k.split('.').reduce((o, p) => o?.[p], I[LANG]) ?? k;
+const ord = n => LANG === 'ko' ? `${n}위` : (n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : (n % 10 < 4 ? n % 10 : 0)] || 'th'));
+
+/* ---------- storage ---------- */
+let db = load();
+/* Mac app bridge: present when running inside Scorekeeper.app */
+const NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.native);
+const toNative = msg => { try { window.webkit.messageHandlers.native.postMessage(msg); } catch { } };
+function load() {
+  let a = null; try { a = JSON.parse(localStorage.getItem(STORE)); } catch { }
+  const b = window.__nativeDB && window.__nativeDB.events ? window.__nativeDB : null; // copy from ~/Documents/Scorekeeper/autosave.json
+  const best = (b && (!a || (b.savedAt || 0) > (a.savedAt || 0))) ? b : a;
+  return best || { events: [], cur: null };
+}
+let nativeTimer;
+function nativeAutosave() { if (!NATIVE) return; clearTimeout(nativeTimer); nativeTimer = setTimeout(() => toNative({ type: 'autosave', data: JSON.stringify(db) }), 250); }
+window.__nativeSaved = path => toast(t('savedTo') + ' ' + path);
+const SNAP = STORE + '.snaps';
+let lastSnap = 0;
+function persist(force) {
+  db.savedAt = Date.now(); nativeAutosave();
+  try { localStorage.setItem(STORE, JSON.stringify(db)); ui.savedAt = Date.now(); }
+  catch (err) { toast(t('saveFail')); }
+  if (force || Date.now() - lastSnap > 120000) snapshot();
+  scheduleFileBackup(); updateSaveBadge();
+}
+function getSnaps() { try { return JSON.parse(localStorage.getItem(SNAP)) || []; } catch { return []; } }
+function snapshot(label) {
+  const e = ev(); if (!e) return; lastSnap = Date.now();
+  let snaps = getSnaps();
+  snaps.unshift({ ts: Date.now(), id: e.id, name: e.name, label: label || '', n: e.actions.length, data: JSON.stringify(e) });
+  snaps = snaps.slice(0, 40);
+  for (;;) { try { localStorage.setItem(SNAP, JSON.stringify(snaps)); break; } catch { if (snaps.length <= 1) break; snaps.pop(); } }
+}
+/* Live file backup (File System Access API: Chrome / Edge) */
+const FS = { handle: null, state: NATIVE ? 'native' : ('showSaveFilePicker' in window) ? 'off' : 'unsupported', at: 0 };
+function idb(mode, fn) {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('scorekeeper', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => { const tx = r.result.transaction('kv', mode); const q = fn(tx.objectStore('kv')); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); };
+    r.onerror = () => rej(r.error);
+  });
+}
+async function initFS() {
+  if (FS.state === 'unsupported' || FS.state === 'native') return;
+  try { const h = await idb('readonly', st => st.get('backupHandle')); if (!h) return; FS.handle = h;
+    FS.state = (await h.queryPermission({ mode: 'readwrite' })) === 'granted' ? 'on' : 'needs'; if (FS.state === 'on') writeFile(); render(); } catch { }
+}
+async function connectFS() {
+  try {
+    const h = await window.showSaveFilePicker({ suggestedName: 'scorekeeper-backup.json', types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }] });
+    FS.handle = h; await idb('readwrite', st => st.put(h, 'backupHandle')); FS.state = 'on'; await writeFile(); render(); toast(t('fsOn'));
+  } catch (err) { if (err.name !== 'AbortError') toast(String(err.message || err)); }
+}
+async function resumeFS() {
+  try { FS.state = (await FS.handle.requestPermission({ mode: 'readwrite' })) === 'granted' ? 'on' : 'needs'; if (FS.state === 'on') await writeFile(); } catch { }
+  render();
+}
+let fsTimer;
+function scheduleFileBackup() { if (FS.state !== 'on') return; clearTimeout(fsTimer); fsTimer = setTimeout(writeFile, 500); }
+async function writeFile() {
+  try { const w = await FS.handle.createWritable(); await w.write(JSON.stringify({ app: 'scorekeeper', savedAt: Date.now(), events: db.events }, null, 1)); await w.close(); FS.at = Date.now(); updateSaveBadge(); }
+  catch { FS.state = 'needs'; render(); }
+}
+function hhmm(ts) { return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+function saveBadge() {
+  if (!ev()) return '';
+  const fsPart = FS.state === 'on' ? ` · 📁 ${t('fsOn')}` : FS.state === 'native' ? ` · 📁 ${t('macAuto')}` : '';
+  const warn = FS.state === 'needs' ? ` <button class="small" data-act="resumeFS">⚠ ${t('fsNeeds')}</button>` : '';
+  return `<span class="savebadge">✓ ${t('saved')} ${ui.savedAt ? hhmm(ui.savedAt) : ''}${fsPart}</span>${warn}`;
+}
+function updateSaveBadge() { const el = document.getElementById('savebadge'); if (el) el.innerHTML = saveBadge(); }
+function downloadBackup() { const e = ev(); const d = new Date(); const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
+  download(`${e.name}_backup_${stamp}.json`, new Blob([JSON.stringify(e, null, 1)], { type: 'application/json' })); }
+const ev = () => db.events.find(e => e.id === db.cur);
+
+/* ---------- UI state ---------- */
+const UIKEY = STORE + '.ui';
+const ui = { rngIn: { min: 1, max: 7, n: 1, uniq: true }, rngOut: [], shuffled: null, slots: null, view: 'games', gameId: null, round: 0, edit: null, tie: false, same: false, live: false, proj: null, toast: null };
+
+try { const u = JSON.parse(localStorage.getItem(UIKEY)) || {}; if (['games', 'play', 'board', 'results', 'tools', 'setup', 'log', 'events'].includes(u.view)) Object.assign(ui, { view: u.view, gameId: u.gameId, round: u.round || 0, live: !!u.live }); } catch { }
+function saveUi() { try { localStorage.setItem(UIKEY, JSON.stringify({ view: ui.view, gameId: ui.gameId, round: ui.round, live: ui.live })); } catch { } }
+
+/* ---------- factories ---------- */
+function defaultTable(n) { return Array.from({ length: n }, (_, i) => n - i); }
+function makeTeams(n) { return Array.from({ length: n }, (_, i) => ({ id: uid(), name: LANG === 'ko' ? `${i + 1}조` : `Team ${i + 1}`, color: COLORS[i % COLORS.length] })); }
+function newGame(e, tpl) {
+  const g = { id: uid(), name: '', method: 'points', rounds: { mode: 'fixed', count: 5 }, opts: { quick: '1', winPts: 1, multi: false, dir: 'high', agg: 'sum', unit: '', seed: 'random' }, reward: { mode: 'rank', table: [...e.table], n: 1, pts: 5, other: 0 } };
+  const T = {
+    quiz: { method: 'points', rounds: { mode: 'fixed', count: 10 } },
+    pick: { method: 'winner', rounds: { mode: 'fixed', count: 5 } },
+    race: { method: 'placement', rounds: { mode: 'single', count: 1 } },
+    record: { method: 'measure', rounds: { mode: 'single', count: 1 }, opts: { dir: 'high' } },
+    guess: { method: 'measure', rounds: { mode: 'fixed', count: 3 }, opts: { dir: 'target', agg: 'sum' } },
+    last: { method: 'elim' },
+    tourney: { method: 'bracket' },
+  }[tpl];
+  if (T) { g.method = T.method; if (T.rounds) g.rounds = T.rounds; Object.assign(g.opts, T.opts || {}); g.name = t('tpl.' + tpl); }
+  return g;
+}
+function newEvent(kind) {
+  const e = { id: uid(), name: kind === 'xmas' ? '산타의 수상한 창고' : (LANG === 'ko' ? '새 행사' : 'New event'), created: Date.now(), teams: makeTeams(7), table: defaultTable(7), games: [], actions: [] };
+  if (kind === 'xmas') {
+    const P = (name, n) => { const g = newGame(e, 'quiz'); g.name = name; g.rounds = { mode: 'fixed', count: n }; return g; };
+    const w = newGame(e, 'pick'); w.name = '3 선물 무게를 맞춰라'; w.rounds = { mode: 'fixed', count: 5 }; w.opts.winPts = 1; w.reward.mode = 'raw';
+    e.games = [P('1 산타의 선물', 4), P('2-1 1초 듣기', 7), P('2-2 다음 가사', 7), P('2-3 가사 받아쓰기', 5), w, P('4-1 영화 제목', 9), P('4-2 상식 퀴즈', 10)];
+  }
+  db.events.unshift(e); db.cur = e.id; persist();
+}
+
+/* ---------- actions (the log) ---------- */
+function act(a, msg) {
+  const e = ev(); a.id = uid(); a.ts = Date.now(); e.actions.push(a); persist(); if (msg !== false) toast(msg || t('saved'), true); render();
+}
+function undoGame(gid) {
+  const e = ev(); for (let i = e.actions.length - 1; i >= 0; i--) if (e.actions[i].g === gid) { e.actions.splice(i, 1); persist(); toast(t('undone')); render(); return; }
+  toast(t('nothingUndo'));
+}
+function removeAction(id) { const e = ev(); e.actions = e.actions.filter(a => a.id !== id); persist(); toast(t('removed')); render(); }
+
+/* ---------- toast & modal ---------- */
+let toastTimer;
+function toast(msg, withUndo) {
+  ui.toast = { msg, undo: withUndo && ui.view === 'play' }; drawToast(); clearTimeout(toastTimer); toastTimer = setTimeout(() => { ui.toast = null; drawToast(); }, 2200);
+}
+function drawToast() {
+  let el = document.getElementById('toast'); if (el) el.remove(); if (!ui.toast) return;
+  el = document.createElement('div'); el.id = 'toast'; el.className = 'toast';
+  el.innerHTML = `<span>${esc(ui.toast.msg)}</span>${ui.toast.undo ? `<button data-act="undo">${t('undo')}</button>` : ''}`;
+  document.body.appendChild(el);
+}
+function modal(html, onOk, okLabel) { modal2(html, [{ label: t('no') }, { label: okLabel || t('yes'), cls: 'primary', fn: onOk }]); }
+function modal2(html, buttons) {
+  const bg = document.createElement('div'); bg.className = 'modalbg';
+  bg.innerHTML = `<div class="modal" role="dialog">${html}<div class="btns">${buttons.map((b, i) => `<button class="${b.cls || ''}" data-m="${i}">${esc(b.label)}</button>`).join('')}</div></div>`;
+  bg.addEventListener('click', ev2 => { if (ev2.target === bg) return bg.remove(); const i = ev2.target.dataset.m; if (i == null) return; bg.remove(); const b = buttons[Number(i)]; if (b.fn) b.fn(); });
+  document.body.appendChild(bg); (bg.querySelector('.primary') || bg.querySelector('[data-m]')).focus();
+}
+
+/* ---------- describe a game in one sentence ---------- */
+function describe(g) {
+  const o = g.opts, rw = g.reward, ko = LANG === 'ko';
+  const rounds = !Core.ROUNDED.includes(g.method) ? '' :
+    g.rounds.mode === 'single' ? (ko ? '단판으로, ' : 'One round: ') : g.rounds.mode === 'fixed' ? (ko ? `${g.rounds.count}라운드 동안 ` : `${g.rounds.count} rounds. `) : (ko ? '원하는 만큼 라운드를 진행하며 ' : 'As many rounds as you like. ');
+  const how = {
+    points: ko ? '팀별로 점수를 주고, 합계가 높은 팀이 위입니다.' : 'Teams earn points; highest total ranks first.',
+    winner: ko ? `라운드마다 이긴 팀이 ${o.winPts}점을 받고, 점수가 높은 팀이 위입니다.` : `each round's winner gets ${o.winPts}; most points ranks first.`,
+    placement: ko ? '들어온 순서를 기록하고, 등수 합이 낮은 팀이 위입니다.' : 'record the finish order; lowest sum of places ranks first.',
+    measure: ko ? `기록을 입력하고, ${o.dir === 'high' ? '높은' : o.dir === 'low' ? '낮은' : '목표값과 차이가 작은'} 팀이 위입니다 (${o.agg === 'best' ? '최고 기록' : '합계'}).` : `enter each team's result; ${o.dir === 'high' ? 'highest' : o.dir === 'low' ? 'lowest' : 'closest to the target'} ranks first (${o.agg === 'best' ? 'best result' : 'total'}).`,
+    elim: ko ? '탈락한 순서대로 기록하고, 마지막까지 남은 팀이 1등입니다.' : 'Record teams as they go out; the last team standing is 1st.',
+    bracket: ko ? '1:1 토너먼트로 진행하고, 같은 라운드에서 진 팀은 공동 순위입니다.' : 'Single-elimination bracket; teams knocked out in the same round share a rank.',
+  }[g.method];
+  const rwd = rw.mode === 'rank' ? (ko ? `게임 순위에 따라 ${rw.table.slice(0, 3).join('/')}… 점을 얻습니다.` : `Ranks earn ${rw.table.slice(0, 3).join('/')}… points.`)
+    : rw.mode === 'winners' ? (ko ? `상위 ${rw.n}팀이 각각 ${rw.pts}점${Number(rw.other) ? `, 나머지는 ${rw.other}점` : ''}을 얻습니다.` : `Top ${rw.n} team(s) each earn ${rw.pts}${Number(rw.other) ? `, others ${rw.other}` : ''}.`)
+    : (ko ? '게임 점수가 그대로 전체 점수에 더해집니다.' : 'The game score is added straight to the event total.');
+  return `${rounds}${how} ${rwd}`;
+}
+
+/* ---------- rendering ---------- */
+const app = document.getElementById('app');
+function render() {
+  const e = ev();
+  document.documentElement.lang = LANG;
+  if (!e) ui.view = 'events';
+  let body = '';
+  if (ui.view === 'events') body = vEvents();
+  else if (ui.view === 'games') body = vGames(e);
+  else if (ui.view === 'play') body = vPlay(e);
+  else if (ui.view === 'editgame') body = vEdit(e);
+  else if (ui.view === 'board') body = vBoard(e);
+  else if (ui.view === 'setup') body = vSetup(e);
+  else if (ui.view === 'log') body = vLog(e);
+  else if (ui.view === 'tools') body = vTools(e);
+  else if (ui.view === 'results') body = vResults(e);
+  const tab = v => `<button class="${(ui.view === v || (v === 'games' && ['play', 'editgame'].includes(ui.view))) ? 'on' : ''}" data-act="nav" data-v="${v}">${t(v === 'events' ? 'events' : v)}</button>`;
+  saveUi();
+  app.innerHTML = `
+  <header>
+    <span class="brand" data-act="nav" data-v="${e ? 'games' : 'events'}">🎄 ${t('app')}</span>
+    <span class="evname">${e ? esc(e.name) : ''}</span><span id="savebadge" class="row" style="gap:6px;margin-right:auto">${saveBadge()}</span>
+    ${e ? `<nav>${tab('games')}${tab('board')}${tab('results')}${tab('tools')}${tab('setup')}${tab('log')}${tab('events')}</nav>` : ''}
+    <button class="ghost small" data-act="lang">${t('lang')}</button>
+  </header>
+  <main>${body}</main>
+  ${ui.proj ? vProj(e) : ''}`;
+  drawToast();
+}
+
+function vEvents() {
+  const list = db.events.map(e => `<div class="card">
+    <div class="title">${esc(e.name)}</div>
+    <div class="muted small">${new Date(e.created).toLocaleDateString()} · ${e.teams.length} ${t('teams')} · ${e.games.length} ${t('games')}</div>
+    <div class="row"><button class="primary" data-act="openEvent" data-id="${e.id}">${t('open')}</button>
+    <button data-act="copyEvent" data-id="${e.id}">${t('copySetup')}</button>
+    <button class="ghost danger" data-act="delEvent" data-id="${e.id}">${t('del')}</button></div></div>`).join('');
+  return `<div class="stack">
+    <h1>${t('events')}</h1>
+    <div class="row">
+      <button class="primary" data-act="newEvent" data-k="xmas">${t('fromTemplate')}</button>
+      <button data-act="newEvent" data-k="blank">${t('blankEvent')}</button>
+      <label><button data-act="pickImport">${t('importFile')}</button><input type="file" id="importInput" accept=".json,application/json" hidden></label>
+    </div>
+    ${list ? `<div class="grid cards">${list}</div>` : `<div class="empty panel">${t('noEvents')}</div>`}
+  </div>`;
+}
+
+function status(e, g) {
+  const c = Core.compute(e, g);
+  if (c.finished) return `<span class="badge done">${t('finished')}</span>`;
+  if (!c.acts.length) return `<span class="badge">${t('notStarted')}</span>`;
+  if (Core.ROUNDED.includes(g.method)) {
+    let filled = 0; for (let r = 0; r < c.nRounds; r++) if (Core.roundFilled(g, c, r)) filled++;
+    return `<span class="badge live">${t('inProgress')} · ${filled}/${g.rounds.mode === 'open' ? '∞' : c.nRounds}</span>`;
+  }
+  return `<span class="badge live">${t('inProgress')}</span>`;
+}
+
+function vGames(e) {
+  const nextIdx = e.games.findIndex(g => !Core.isFinished(e, g));
+  const started = e.actions.some(a => a.g);
+  const flowLabel = nextIdx === -1 ? '🏆 ' + t('results') : (nextIdx === 0 && !started ? '▶ ' + t('startFlow') : '▶ ' + t('continueFlow')(nextIdx + 1));
+  const cards = e.games.map((g, i) => {
+    const c = Core.compute(e, g); const lead = c.rows.filter(r => r.rank === 1 && r.score != null).map(r => tname(e, r.tid));
+    return `<div class="card gcard" data-gid="${g.id}">
+      <div class="spread"><div class="row" style="gap:6px;flex-wrap:nowrap;min-width:0">
+        <span class="grip" data-grip title="${t('dragHint')}">⠿</span>
+        <input class="ordnum" type="number" min="1" max="${e.games.length}" value="${i + 1}" data-act="setOrder" data-id="${g.id}" aria-label="${t('orderLbl')}" title="${t('orderLbl')}">
+        <span class="title">${esc(g.name || '—')}</span></div>${status(e, g)}</div>
+      <div class="muted small">${t('method.' + g.method)}${Core.ROUNDED.includes(g.method) ? ' · ' + (g.rounds.mode === 'single' ? t('single') : g.rounds.mode === 'fixed' ? `${g.rounds.count} ${t('rounds')}` : t('open')) : ''}</div>
+      ${lead.length ? `<div class="small">🏆 ${lead.map(esc).join(', ')}</div>` : ''}
+      <div class="row" style="margin-top:auto">
+        <button class="primary" data-act="play" data-id="${g.id}">${t('play')}</button>
+        <button data-act="editGame" data-id="${g.id}">${t('edit')}</button>
+      </div></div>`;
+  }).join('');
+  return `<div class="stack">
+    <div class="spread"><h1>${t('games')}</h1><div class="row">
+      ${e.games.length ? `<button class="primary big" data-act="runFlow">${flowLabel}</button>` : ''}
+      <button data-act="addGame">${t('addGame')}</button></div></div>
+    ${cards ? `<p class="muted small">${t('orderHint')}</p><div class="grid cards">${cards}</div>` : `<div class="empty panel">${t('noGames')}</div>`}
+  </div>`;
+}
+
+const SEEDS = ['random', 'manual', 'stand', 'list'];
+const SEEDK = { stand: 'seedStand', random: 'seedRandom', list: 'seedList', manual: 'seedManual' };
+const tname = (e, id) => e.teams.find(x => x.id === id)?.name ?? '?';
+const tcolor = (e, id) => e.teams.find(x => x.id === id)?.color ?? '#999';
+const tdot = (e, id) => `<span class="dot" style="background:${tcolor(e, id)}"></span>`;
+
+function vPlay(e) {
+  const g = e.games.find(x => x.id === ui.gameId); if (!g) { ui.view = 'games'; return vGames(e); }
+  const c = Core.compute(e, g); const rw = Core.reward(e, g, c); const locked = c.finished;
+  if (ui.round >= c.nRounds && g.rounds.mode !== 'open') ui.round = c.nRounds - 1;
+  let input = '';
+  if (locked) input = `<div class="summary">${t('finishedNote')}</div>`;
+  else if (g.method === 'points') input = inPoints(e, g, c);
+  else if (g.method === 'winner') input = inWinner(e, g, c);
+  else if (g.method === 'placement') input = inPlacement(e, g, c);
+  else if (g.method === 'measure') input = inMeasure(e, g, c);
+  else if (g.method === 'elim') input = inElim(e, g, c);
+  else if (g.method === 'bracket') input = inBracket(e, g, c);
+  if (locked && g.method === 'bracket' && c.info.bracket) input += bracketView(e, g, c, true);
+
+  const showRounds = Core.ROUNDED.includes(g.method) && g.rounds.mode !== 'single';
+  const nTabs = g.rounds.mode === 'open' ? Math.max(c.nRounds, ui.round + 1) : c.nRounds;
+  const tabs = showRounds ? `<div class="rounds">${Array.from({ length: nTabs }, (_, r) =>
+    `<button class="${r === ui.round ? 'on' : ''} ${Core.roundFilled(g, c, r) ? 'filled' : ''}" data-act="round" data-r="${r}">R${r + 1}</button>`).join('')}
+    ${g.rounds.mode === 'open' && !locked ? `<button data-act="round" data-r="${nTabs}">${t('addRound')}</button>` : ''}</div>` : '';
+
+  const scoreLabel = g.method === 'placement' ? t('sumPlaces') : g.method === 'measure' && g.opts.dir === 'target' ? t('diff') : t('score');
+  const side = `<div class="panel"><h3>${t('gameRank')}</h3>
+    <table><thead><tr><th>${t('rankCol')}</th><th>${t('team')}</th><th class="num" title="${esc(scoreLabel)}">${g.method === 'bracket' || g.method === 'elim' ? '' : esc(scoreLabel)}</th><th class="num">${t('reward')}</th></tr></thead><tbody>
+    ${c.rows.map(r => `<tr><td>${r.score == null ? '–' : ord(r.rank)}</td><td>${tdot(e, r.tid)}${esc(tname(e, r.tid))}</td><td class="num">${g.method === 'bracket' || g.method === 'elim' ? '' : fmt(r.score)}</td><td class="num"><b>${fmt(rw[r.tid])}</b></td></tr>`).join('')}
+    </tbody></table>
+    <p class="muted small">${t('rankRule')}</p>
+    <div class="row">
+      ${locked ? `<button data-act="reopen">${t('reopen')}</button>` : `<button class="primary" data-act="finish">${t('finishGame')}</button>`}
+    </div></div>`;
+  const gi = e.games.findIndex(x => x.id === g.id), isLast = gi === e.games.length - 1;
+  const flow = `<div class="flowbar">
+    <button data-act="prevGame" ${gi === 0 ? 'disabled' : ''}>◀ ${t('prevGame')}</button>
+    <div class="steps">${e.games.map((x, i) => `<button class="stepdot ${i === gi ? 'cur' : ''} ${Core.isFinished(e, x) ? 'done' : ''}" data-act="play" data-id="${x.id}" title="${esc(x.name)}">${i + 1}</button>`).join('<span class="stepline"></span>')}<span class="stepline"></span><button class="stepdot" data-act="results" title="${t('results')}">🏆</button></div>
+    <button class="primary" data-act="nextGame">${isLast ? '🏆 ' + t('toResults') : t('nextGame') + ' ▶'}</button>
+  </div>`;
+  const actbar = locked ? '' : `<div class="actbar">
+    <button class="act-undo" data-act="undo">↶ ${t('undo')}</button>
+    ${Core.ROUNDED.includes(g.method) ? `<button class="act-reset" data-act="clearRound">⟲ ${t('resetRound')}${g.rounds.mode !== 'single' ? ' (R' + (ui.round + 1) + ')' : ''}</button>`
+      : `<button class="act-reset" data-act="resetGame">⟲ ${t('resetGame')}</button>`}
+    <span class="muted small" style="margin-left:auto">Ctrl / ⌘ + Z = ${t('undo')}</span></div>`;
+
+  return `<div class="stack">
+    ${flow}
+    <div class="spread"><div><div class="muted small">${t('gameN')(gi + 1, e.games.length)}</div><h1>${esc(g.name)}</h1><div class="muted">${esc(describe(g))}</div></div>
+      <div class="row">${status(e, g)}<button data-act="editGame" data-id="${g.id}">${t('edit')}</button></div></div>
+    <div class="play">
+      <div class="panel stack">${tabs}${actbar}${input}</div>
+      ${side}
+    </div></div>`;
+}
+
+function inPoints(e, g, c) {
+  const r = ui.round; const per = c.info.per[r] || {};
+  const quick = String(g.opts.quick || '1').split(',').map(s => Number(s.trim())).filter(n => n && !isNaN(n));
+  return `<div class="spread"><h3>${t('round')} ${r + 1}</h3></div>
+  <div>${e.teams.map(tm => `<div class="teamrow">
+    <span class="name">${tdot(e, tm.id)}${esc(tm.name)}</span>
+    <button class="big" data-act="pts" data-t="${tm.id}" data-d="-${quick[0] || 1}" aria-label="minus">−</button>
+    <input class="val" type="number" step="any" value="${per[tm.id] ?? ''}" placeholder="0" data-act="setPts" data-t="${tm.id}">
+    ${quick.map(q => `<button class="big" data-act="pts" data-t="${tm.id}" data-d="${q}">+${q}</button>`).join('')}
+    <span class="tot">${fmt(c.score[tm.id] ?? 0)}</span>
+  </div>`).join('')}</div>`;
+}
+function inWinner(e, g, c) {
+  const r = ui.round; const sel = c.info.per[r] || [];
+  return `<div class="spread"><h3>${t('round')} ${r + 1}</h3></div>
+  <p class="muted">${g.opts.multi ? t('tapWinners') : t('tapWinner')}</p>
+  <div class="tbtns">${e.teams.map(tm => `<button class="tbtn ${sel.includes(tm.id) ? 'sel' : ''}" style="border-color:${tm.color}" data-act="win" data-t="${tm.id}">${esc(tm.name)}${sel.includes(tm.id) ? '<span class="tag">✓</span>' : ''}</button>`).join('')}</div>`;
+}
+function inPlacement(e, g, c) {
+  const r = ui.round; const order = c.info.per[r] || []; const pos = {}; let p = 1;
+  order.forEach(gr => { gr.forEach(x => pos[x] = p); p += gr.length; });
+  return `<div class="spread"><h3>${t('round')} ${r + 1}</h3></div>
+  <p class="muted">${t('tapOrder')}</p>
+  <label class="row small"><input type="checkbox" data-act="tie" ${ui.tie ? 'checked' : ''}> ${t('tieMode')}</label>
+  <div class="tbtns">${e.teams.map(tm => `<button class="tbtn ${pos[tm.id] ? 'sel' : ''}" style="border-color:${tm.color}" data-act="place" data-t="${tm.id}">${esc(tm.name)}${pos[tm.id] ? `<span class="tag">${ord(pos[tm.id])}</span>` : ''}</button>`).join('')}</div>`;
+}
+function inMeasure(e, g, c) {
+  const r = ui.round; const per = c.info.per[r] || {}; const u = g.opts.unit ? ` <span class="muted small">${esc(g.opts.unit)}</span>` : '';
+  const tgt = c.info.targets[r];
+  return `<div class="spread"><h3>${t('round')} ${r + 1}</h3></div>
+  ${g.opts.dir === 'target' ? `<label class="field"><span>${t('targetVal')}</span><input type="number" step="any" value="${tgt ?? ''}" data-act="setTarget" style="max-width:180px"></label>` : ''}
+  <div>${e.teams.map(tm => `<div class="teamrow">
+    <span class="name">${tdot(e, tm.id)}${esc(tm.name)}</span>
+    <input class="val" style="width:120px" type="number" step="any" value="${per[tm.id] ?? ''}" data-act="setVal" data-t="${tm.id}">${u}
+    ${g.opts.dir === 'target' && per[tm.id] != null && tgt != null ? `<span class="tot">±${fmt(Math.abs(per[tm.id] - tgt))}</span>` : '<span class="tot"></span>'}
+  </div>`).join('')}</div>`;
+}
+function inElim(e, g, c) {
+  const alive = c.info.alive;
+  const done = alive.length <= 1;
+  return `${done && alive.length === 1 ? `<div class="winbox">🏆 ${t('lastStanding')}: ${esc(tname(e, alive[0]))}</div>` : `<p class="muted">${t('tapOut')}</p>
+  <label class="row small"><input type="checkbox" data-act="same" ${ui.same ? 'checked' : ''}> ${t('sameTime')}</label>`}
+  <div class="tbtns">${e.teams.map(tm => { const out = c.info.outAt[tm.id] != null; return `<button class="tbtn ${out ? 'out' : ''}" style="border-color:${tm.color}" data-act="out" data-t="${tm.id}" ${out || done ? 'disabled' : ''}>${esc(tm.name)}</button>`; }).join('')}</div>
+  ${c.info.order.length ? `<div><h3>${t('outOrder')}</h3><ol class="small">${c.info.order.map(a => `<li>${tdot(e, a.t)}${esc(tname(e, a.t))}${a.same ? ` <span class="muted">(${t('tiedWith')})</span>` : ''}</li>`).join('')}</ol></div>` : ''}`;
+}
+function inBracket(e, g, c) {
+  const b = c.info.bracket;
+  if (!b) return `<label class="field"><span>${t('seeding')}</span><select data-act="seedSel">
+      ${SEEDS.map(s => `<option value="${s}" ${g.opts.seed === s ? 'selected' : ''}>${t(SEEDK[s])}</option>`).join('')}</select></label>
+    ${g.opts.seed === 'manual' ? manualSlots(e) : ''}
+    <div><button class="primary" data-act="startBracket">${t('startBracket')}</button></div>`;
+  return bracketView(e, g, c, false);
+}
+function initSlots(e) {
+  const P = Core.bracketSize(e.teams.length);
+  if (!ui.slots || ui.slots.length !== P || ui.slotsEv !== e.id) {
+    ui.slotsEv = e.id; ui.slots = Core.seedOrder(P).map(s => s <= e.teams.length ? e.teams[s - 1].id : null);
+  }
+  return ui.slots;
+}
+function slotsValid(e, slots) {
+  const used = slots.filter(Boolean);
+  if (new Set(used).size !== used.length || used.length !== e.teams.length) return false;
+  for (let i = 0; i < slots.length; i += 2) if (!slots[i] && !slots[i + 1]) return false;
+  return true;
+}
+function manualSlots(e) {
+  const slots = initSlots(e); const ok = slotsValid(e, slots);
+  const sel = i => `<select data-act="slot" data-i="${i}"><option value="">${t('bye')}</option>${e.teams.map(tm => `<option value="${tm.id}" ${slots[i] === tm.id ? 'selected' : ''}>${esc(tm.name)}</option>`).join('')}</select>`;
+  let rows = ''; for (let i = 0; i < slots.length; i += 2) rows += `<div class="row"><span class="muted small" style="width:64px">${t('match')} ${i / 2 + 1}</span>${sel(i)}<span class="muted">vs</span>${sel(i + 1)}</div>`;
+  return `<div class="stack"><p class="muted small">${t('manualHint')}</p>${rows}${ok ? '' : `<div class="badge live">${t('slotErr')}</div>`}</div>`;
+}
+function bracketView(e, g, c, ro) {
+  const b = c.info.bracket;
+  const slot = (m, x) => {
+    if (!x) return `<button class="empty" disabled>${m.bye ? t('bye') : t('tbd')}</button>`;
+    const cls = m.w ? (m.w === x ? 'w' : 'l') : '';
+    return `<button class="${cls}" data-act="match" data-m="${m.id}" data-t="${x}" ${ro || m.bye || !(m.a && m.b) ? 'disabled' : ''}>${tdot(e, x)}${esc(tname(e, x))}</button>`;
+  };
+  return `${b.champion ? `<div class="winbox">🏆 ${t('champion')}: ${esc(tname(e, b.champion))}</div>` : ''}
+  <div class="bracket">${b.rounds.map(ms => `<div class="bcol">${ms.map(m => `<div class="match">${slot(m, m.a)}${slot(m, m.b)}</div>`).join('')}</div>`).join('')}</div>`;
+}
+
+function vEdit(e) {
+  const g = ui.edit; const hasActs = Core.gameActs(e, g).length > 0; const isNew = !e.games.some(x => x.id === g.id);
+  const radio = (name, val, cur, label, desc) => `<label class="${cur === val ? 'on' : ''}"><input type="radio" name="${name}" value="${val}" ${cur === val ? 'checked' : ''} data-act="ef" data-f="${name}"><b>${label}</b>${desc ? `<span>${desc}</span>` : ''}</label>`;
+  const o = g.opts, rw = g.reward;
+  let opts = '';
+  if (g.method === 'points') opts = `<label class="field"><span>${t('quick')}</span><input type="text" value="${esc(o.quick)}" data-act="ef" data-f="opts.quick" style="max-width:200px"></label>`;
+  if (g.method === 'winner') opts = `<div class="row"><label class="field"><span>${t('winPts')}</span><input type="number" step="any" value="${o.winPts}" data-act="ef" data-f="opts.winPts" style="width:100px"></label>
+    <label class="row small"><input type="checkbox" ${o.multi ? 'checked' : ''} data-act="ef" data-f="opts.multi"> ${t('multiWin')}</label></div>`;
+  if (g.method === 'measure') opts = `<div class="field"><span>${t('dir')}</span><div class="opt">${radio('opts.dir', 'high', o.dir, t('high'))}${radio('opts.dir', 'low', o.dir, t('low'))}${radio('opts.dir', 'target', o.dir, t('target'))}</div></div>
+    <div class="row"><label class="field"><span>${t('agg')}</span><select data-act="ef" data-f="opts.agg"><option value="sum" ${o.agg === 'sum' ? 'selected' : ''}>${t('sum')}</option><option value="best" ${o.agg === 'best' ? 'selected' : ''}>${t('best')}</option></select></label>
+    <label class="field"><span>${t('unit')}</span><input type="text" value="${esc(o.unit)}" data-act="ef" data-f="opts.unit" style="width:120px"></label></div>`;
+  if (g.method === 'bracket') opts = `<label class="field"><span>${t('seeding')}</span><select data-act="ef" data-f="opts.seed">${SEEDS.map(s => `<option value="${s}" ${o.seed === s ? 'selected' : ''}>${t(SEEDK[s])}</option>`).join('')}</select></label>`;
+  const rawOk = ['points', 'winner'].includes(g.method) || (g.method === 'measure' && o.dir === 'high');
+  const table = e.teams.map((_, i) => `<label class="field" style="width:76px"><span>${ord(i + 1)}</span><input type="number" step="any" value="${rw.table[i] ?? 0}" data-act="ef" data-f="reward.table.${i}"></label>`).join('');
+  return `<div class="stack">
+    <div class="spread"><h1>${isNew ? t('newGame') : t('editGame')}</h1>
+      <div class="row"><button data-act="cancelEdit">${t('cancel')}</button><button class="primary" data-act="saveGame">${t('save')}</button></div></div>
+    ${isNew ? `<div class="panel"><h3>${t('quickStart')}</h3><div class="row">${['quiz', 'pick', 'race', 'record', 'guess', 'last', 'tourney'].map(k => `<button data-act="tpl" data-k="${k}">${t('tpl.' + k)}</button>`).join('')}</div></div>` : ''}
+    <div class="panel stack">
+      <label class="field"><span>${t('gameName')}</span><input type="text" value="${esc(g.name)}" data-act="ef" data-f="name" style="max-width:420px" placeholder="${t('gameName')}"></label>
+      <div class="step"><span class="n">1</span><h3>${t('s1')}</h3></div>
+      ${hasActs ? `<div class="summary">${t('lockNote')}</div>` : ''}
+      <div class="opt" ${hasActs ? 'style="pointer-events:none;opacity:.6"' : ''}>${Core.METHODS.map(m => radio('method', m, g.method, t('method.' + m), `${t('methodDesc.' + m)}<br>${t('methodEx.' + m)}`)).join('')}</div>
+      ${opts}
+      ${Core.ROUNDED.includes(g.method) ? `<div class="step"><span class="n">2</span><h3>${t('s2')}</h3></div>
+      <div class="row"><div class="opt" style="flex:1">${radio('rounds.mode', 'single', g.rounds.mode, t('single'))}${radio('rounds.mode', 'fixed', g.rounds.mode, t('fixed'))}${radio('rounds.mode', 'open', g.rounds.mode, t('open'))}</div>
+      ${g.rounds.mode === 'fixed' ? `<label class="field"><span>${t('count')}</span><input type="number" min="1" max="99" value="${g.rounds.count}" data-act="ef" data-f="rounds.count" style="width:90px"></label>` : ''}</div>` : ''}
+      <div class="step"><span class="n">${Core.ROUNDED.includes(g.method) ? 3 : 2}</span><h3>${t('s3')}</h3></div>
+      <div class="opt">${radio('reward.mode', 'rank', rw.mode, t('rwRank'), t('rwRankD'))}${radio('reward.mode', 'winners', rw.mode, t('rwWin'), t('rwWinD'))}${rawOk ? radio('reward.mode', 'raw', rw.mode, t('rwRaw'), t('rwRawD')) : ''}</div>
+      ${rw.mode === 'rank' ? `<div class="field"><span>${t('rankPts')}</span><div class="row">${table}</div></div>` : ''}
+      ${rw.mode === 'winners' ? `<div class="row">
+        <label class="field"><span>${t('topN')}</span><input type="number" min="1" value="${rw.n}" data-act="ef" data-f="reward.n" style="width:90px"></label>
+        <label class="field"><span>${t('ptsEach')}</span><input type="number" step="any" value="${rw.pts}" data-act="ef" data-f="reward.pts" style="width:90px"></label>
+        <label class="field"><span>${t('others')}</span><input type="number" step="any" value="${rw.other}" data-act="ef" data-f="reward.other" style="width:90px"></label></div>` : ''}
+      <div class="summary">💡 ${esc(describe(g))}</div>
+    </div>
+    ${!isNew ? `<div class="row"><button class="danger" data-act="clearGame" ${hasActs ? '' : 'disabled'}>${t('clearGame')}</button><button class="danger" data-act="delGame">${t('deleteGame')}</button></div>` : ''}
+  </div>`;
+}
+
+function vBoard(e) {
+  const s = Core.standings(e, ui.live);
+  const rows = [...s.rows];
+  const head = `<tr><th>${t('rankCol')}</th><th>${t('team')}</th>${e.games.map(g => `<th class="num" title="${esc(g.name)}">${esc(short(g.name))}${s.per[g.id].finished ? '' : ' *'}</th>`).join('')}<th class="num">${t('adj')}</th><th class="num">${t('total')}</th></tr>`;
+  const body = rows.map(r => {
+    const cls = s.anyFinished || ui.live ? (r.rank === 1 ? 'win' : r.rank === s.maxR && s.maxR > 1 ? 'lose' : '') : '';
+    return `<tr class="${cls}"><td><b>${ord(r.rank)}</b> ${cls === 'win' ? '🏆' : ''}</td><td>${tdot(e, r.tid)}<b>${esc(tname(e, r.tid))}</b></td>
+    ${e.games.map(g => { const p = s.per[g.id]; return `<td class="num ${p.counted ? '' : 'muted'}">${p.counted ? fmt(p.pts[r.tid]) : '–'}</td>`; }).join('')}
+    <td class="num">${s.adj[r.tid] ? (s.adj[r.tid] > 0 ? '+' : '') + fmt(s.adj[r.tid]) : ''}</td><td class="num"><b>${fmt(s.total[r.tid])}</b></td></tr>`;
+  }).join('');
+  const winners = s.rows.filter(r => r.rank === 1).map(r => tname(e, r.tid));
+  const losers = s.maxR > 1 ? s.rows.filter(r => r.rank === s.maxR).map(r => tname(e, r.tid)) : [];
+  const adjs = e.actions.filter(a => a.type === 'adjust');
+  return `<div class="stack">
+    <div class="spread"><h1>${t('overall')}</h1>
+      <div class="row"><label class="row small"><input type="checkbox" data-act="live" ${ui.live ? 'checked' : ''}> ${t('includeLive')}</label>
+      <button data-act="proj">${t('projector')}</button><button data-act="exportX">${t('exportX')}</button></div></div>
+    ${(s.anyFinished || ui.live) ? `<div class="row"><div class="winbox">🏆 ${t('winner')}: ${winners.map(esc).join(', ')}${winners.length > 1 ? ` (${t('tiedWith')})` : ''}</div>
+      ${losers.length ? `<div class="panel" style="padding:12px 14px">${t('loser')}: <b>${losers.map(esc).join(', ')}</b>${losers.length > 1 ? ` (${t('tiedWith')})` : ''}</div>` : ''}</div>` : ''}
+    <div class="panel tablewrap"><table><thead>${head}</thead><tbody>${body}</tbody></table>
+      <p class="muted small">${ui.live ? '' : t('countedOnly') + ' '}* = ${t('inProgress')} · ${t('rankRule')}</p></div>
+    <div class="panel stack"><h2>${t('addAdj')}</h2>
+      <div class="row">
+        <select id="adjT">${e.teams.map(tm => `<option value="${tm.id}">${esc(tm.name)}</option>`).join('')}</select>
+        <input id="adjD" type="number" step="any" placeholder="${t('amount')} (+/−)" style="width:130px">
+        <input id="adjR" type="text" placeholder="${t('reason')}" style="flex:1;min-width:160px">
+        <button class="primary" data-act="addAdj">${t('add')}</button></div>
+      ${adjs.length ? `<ul class="loglist">${adjs.map(a => `<li><span class="what">${tdot(e, a.t)}<b>${esc(tname(e, a.t))}</b> ${a.d > 0 ? '+' : ''}${fmt(a.d)} ${a.why ? `· ${esc(a.why)}` : ''}</span><button class="ghost danger small" data-act="rmAct" data-id="${a.id}">${t('del')}</button></li>`).join('')}</ul>` : ''}
+    </div></div>`;
+}
+const short = s => s.length > 12 ? s.slice(0, 11) + '…' : s;
+
+function vProj(e) {
+  const s = Core.standings(e, ui.live); const rows = s.rows; const n = rows.length;
+  const shown = ui.proj.reveal == null ? n : ui.proj.reveal;
+  return `<div class="proj"><h1>🎄 ${esc(e.name)}</h1>
+    ${rows.map((r, i) => `<div class="prow ${r.rank === 1 && shown >= n - i ? 'win' : ''} ${i < n - shown ? 'hidden' : ''}">
+      <span class="r">${i < n - shown ? '?' : ord(r.rank)}</span><span class="n">${i < n - shown ? '' : tdot(e, r.tid) + esc(tname(e, r.tid))}</span><span class="s">${i < n - shown ? '' : fmt(s.total[r.tid])}</span></div>`).join('')}
+    <div class="pctl"><span class="small" style="opacity:.6;align-self:center">${t('keyHint')}</span>
+      <button data-act="projReveal">${t('reveal')}</button><button data-act="projAll">${t('showAll')}</button><button data-act="projClose">${t('close')}</button></div></div>`;
+}
+
+const GP = ['#4e79a7','#f28e2b','#59a14f','#e15759','#76b7b2','#edc948','#b07aa1','#ff9da7','#9c755f','#bab0ac','#1f77b4','#2ca02c'];
+function vResults(e) {
+  const s = Core.standings(e, ui.live);
+  const comp = Object.fromEntries(e.games.map(g => [g.id, Core.compute(e, g)]));
+  const unfinished = e.games.filter(g => !s.per[g.id].finished);
+  const winners = s.rows.filter(r => r.rank === 1).map(r => tname(e, r.tid));
+  const losers = s.maxR > 1 ? s.rows.filter(r => r.rank === s.maxR).map(r => tname(e, r.tid)) : [];
+  const max = Math.max(1, ...s.rows.map(r => {
+    let v = 0; e.games.forEach(g => { if (s.per[g.id].counted) v += Math.max(0, s.per[g.id].pts[r.tid] || 0); }); return v + Math.max(0, s.adj[r.tid]);
+  }));
+  const bar = tid => {
+    const segs = e.games.map((g, i) => { const p = s.per[g.id]; const v = p.counted ? p.pts[tid] || 0 : 0;
+      return v > 0 ? `<span style="width:${v / max * 100}%;background:${GP[i % GP.length]}" title="${esc(g.name)}: +${fmt(v)}"></span>` : ''; }).join('');
+    const a = s.adj[tid]; return segs + (a > 0 ? `<span class="adjseg" style="width:${a / max * 100}%" title="${t('adj')}: +${fmt(a)}"></span>` : '');
+  };
+  const adjOf = tid => e.actions.filter(a => a.type === 'adjust' && a.t === tid);
+  const lastGame = [...e.games].reverse().find(g => comp[g.id].acts.length) || e.games[e.games.length - 1];
+  const cards = s.rows.map(r => `<div class="card">
+    <div class="spread"><div class="title">${ord(r.rank)} ${r.rank === 1 ? '🏆' : ''} ${tdot(e, r.tid)}${esc(tname(e, r.tid))}</div><div class="title">${fmt(s.total[r.tid])}${t('pts') === 'pts' ? ' pts' : t('pts')}</div></div>
+    <table class="bd"><tbody>
+      ${e.games.map((g, i) => { const p = s.per[g.id]; const gr = comp[g.id].rows.find(x => x.tid === r.tid);
+        return `<tr class="${p.counted ? '' : 'muted'}"><td><span class="dot" style="background:${GP[i % GP.length]};border-radius:3px"></span>${esc(g.name)}</td>
+          <td class="num">${gr && gr.score != null ? ord(gr.rank) : '–'}</td><td class="num"><b>${p.counted ? (p.pts[r.tid] > 0 ? '+' : '') + fmt(p.pts[r.tid]) : t('notCounted')}</b></td></tr>`; }).join('')}
+      ${adjOf(r.tid).map(a => `<tr><td><span class="dot" style="background:#999;border-radius:3px"></span>${t('adj')}${a.why ? ' · ' + esc(a.why) : ''}</td><td></td><td class="num"><b>${a.d > 0 ? '+' : ''}${fmt(a.d)}</b></td></tr>`).join('')}
+      <tr class="tot"><td>${t('total')}</td><td></td><td class="num"><b>${fmt(s.total[r.tid])}</b></td></tr>
+    </tbody></table></div>`).join('');
+  return `<div class="stack">
+    <div class="flowbar">
+      ${lastGame ? `<button data-act="play" data-id="${lastGame.id}">◀ ${t('backToGame')}</button>` : ''}
+      <div class="steps"></div>
+      <label class="row small"><input type="checkbox" data-act="live" ${ui.live ? 'checked' : ''}> ${t('includeLive')}</label>
+      <button data-act="proj">${t('projector')}</button><button data-act="exportX">📊 ${t('exportX')}</button>
+    </div>
+    <h1>🏆 ${t('results')}</h1>
+    ${unfinished.length && !ui.live ? `<div class="summary">⚠ ${t('unfinishedWarn')} ${unfinished.map(g => esc(g.name)).join(', ')}</div>` : ''}
+    <div class="row"><div class="winbox" style="font-size:20px">🏆 ${t('winner')}: ${winners.map(esc).join(', ')}${winners.length > 1 ? ` (${t('tiedWith')})` : ''}</div>
+      ${losers.length ? `<div class="panel" style="padding:12px 14px;font-size:18px">${t('loser')}: <b>${losers.map(esc).join(', ')}</b>${losers.length > 1 ? ` (${t('tiedWith')})` : ''}</div>` : ''}</div>
+    <div class="panel stack"><h2>${t('breakdown')}</h2>
+      <div class="legend">${e.games.map((g, i) => `<span><i style="background:${GP[i % GP.length]}"></i>${esc(g.name)}</span>`).join('')}${e.actions.some(a => a.type === 'adjust') ? `<span><i class="adjseg"></i>${t('adj')}</span>` : ''}</div>
+      ${s.rows.map(r => `<div class="barrow"><span class="bl">${ord(r.rank)} ${tdot(e, r.tid)}${esc(tname(e, r.tid))}</span><div class="sbar">${bar(r.tid)}</div><b class="bt">${fmt(s.total[r.tid])}</b></div>`).join('')}
+    </div>
+    <div class="grid cards">${cards}</div>
+  </div>`;
+}
+
+function vTools(e) {
+  const r = ui.rngIn;
+  return `<div class="stack"><h1>${t('tools')}</h1>
+    <div class="panel stack"><h2>🎲 ${t('rng')}</h2>
+      <div class="row">
+        <label class="field"><span>${t('min')}</span><input type="number" value="${esc(r.min)}" data-act="rng" data-f="min" style="width:100px"></label>
+        <label class="field"><span>${t('max')}</span><input type="number" value="${esc(r.max)}" data-act="rng" data-f="max" style="width:100px"></label>
+        <label class="field"><span>${t('howMany')}</span><input type="number" min="1" value="${esc(r.n)}" data-act="rng" data-f="n" style="width:90px"></label>
+        <label class="row small" style="align-self:end;padding-bottom:8px"><input type="checkbox" data-act="rng" data-f="uniq" ${r.uniq ? 'checked' : ''}> ${t('noRepeat')}</label>
+        <button class="primary big" style="align-self:end" data-act="genRng">${t('generate')}</button></div>
+      ${ui.rngOut.length ? `<div style="font-size:52px;font-weight:800;letter-spacing:.02em;font-variant-numeric:tabular-nums">${ui.rngOut[0].join(', ')}</div>
+        ${ui.rngOut.length > 1 ? `<div class="muted small">${t('history')}: ${ui.rngOut.slice(1, 8).map(x => x.join(', ')).join(' · ')}</div>` : ''}` : ''}
+    </div>
+    <div class="panel stack"><h2>🔀 ${t('shuffle')}</h2><p class="muted small">${t('shuffleD')}</p>
+      <div><button data-act="shuffle">${t('doShuffle')}</button></div>
+      ${ui.shuffled ? `<ol style="font-size:20px;font-weight:700;margin:0">${ui.shuffled.filter(id => e.teams.some(x => x.id === id)).map(id => `<li>${tdot(e, id)}${esc(tname(e, id))}</li>`).join('')}</ol>` : ''}
+    </div>
+    <div class="panel stack"><h2>🏆 ${t('makeTourney')}</h2><p class="muted small">${t('makeTourneyD')}</p>
+      <div class="row"><button class="primary" data-act="mkTourney" data-s="random">${t('seedRandom')}</button><button data-act="mkTourney" data-s="manual">${t('seedManual')}</button></div>
+    </div></div>`;
+}
+
+function vSetup(e) {
+  return `<div class="stack">
+    <h1>${t('setup')}</h1>
+    <div class="panel stack"><label class="field"><span>${t('eventName')}</span><input type="text" value="${esc(e.name)}" data-act="evName" style="max-width:420px"></label></div>
+    <div class="panel stack"><h2>${t('teams')}</h2>
+      ${e.teams.map(tm => `<div class="row"><input class="colorpick" type="color" value="${tm.color}" data-act="tColor" data-t="${tm.id}" aria-label="color">
+        <input type="text" value="${esc(tm.name)}" data-act="tName" data-t="${tm.id}" style="width:220px">
+        <button class="ghost danger" data-act="delTeam" data-t="${tm.id}" ${e.teams.length <= 2 ? 'disabled' : ''}>${t('del')}</button></div>`).join('')}
+      <div><button data-act="addTeam">${t('addTeam')}</button></div>
+      <p class="muted small">${t('teamsChanged')}</p></div>
+    <div class="panel stack"><h2>${t('defaultTable')}</h2>
+      <div class="row">${e.teams.map((_, i) => `<label class="field" style="width:76px"><span>${ord(i + 1)}</span><input type="number" step="any" value="${e.table[i] ?? 0}" data-act="tbl" data-i="${i}"></label>`).join('')}</div>
+      <div><button data-act="applyAll">${t('applyAll')}</button></div></div>
+    ${backupPanel(e)}
+  </div>`;
+}
+function backupPanel(e) {
+  const snaps = getSnaps().filter(x => x.id === e.id);
+  return `<div class="panel stack" id="backup"><h2>💾 ${t('backupTitle')}</h2>
+    <div class="winbox" style="font-weight:500">✓ ${t('autoSaveOn')} ${ui.savedAt ? `(${t('lastSaved')} ${hhmm(ui.savedAt)})` : ''}</div>
+    ${FS.state === 'native' ? `<div class="winbox" style="font-weight:500">📁 ${t('macDesc')}</div>` : FS.state === 'unsupported' ? `<p class="muted small">${t('fsUnsupported')}</p>` : `<div class="stack"><p class="muted small" style="margin:0">${t('fsDesc')}</p>
+      <div class="row">${FS.state === 'on' ? `<span class="badge done">📁 ${t('fsOn')}: ${esc(FS.handle.name)}${FS.at ? ' · ' + hhmm(FS.at) : ''}</span><button class="small" data-act="connectFS">${t('fsConnect')}…</button>`
+        : FS.state === 'needs' ? `<button class="primary" data-act="resumeFS">⚠ ${t('fsNeeds')} (${esc(FS.handle.name)})</button><span class="muted small">${t('fsResumeHint')}</span>`
+        : `<button class="primary" data-act="connectFS">📁 ${t('fsConnect')}</button>`}</div></div>`}
+    <label class="row small"><input type="checkbox" data-act="autoDl" ${db.autoDl !== false ? 'checked' : ''}> ${t('autoDl')}</label>
+    <div class="row"><button data-act="backup">💾 ${t('backupNow')}</button><button data-act="exportX">📊 ${t('exportX')}</button></div>
+    <h3 style="margin-top:8px">${t('snaps')}</h3><p class="muted small" style="margin:0">${t('snapsDesc')}</p>
+    ${snaps.length ? `<ul class="loglist">${snaps.slice(0, 15).map(x => `<li><span class="when">${hhmm(x.ts)}</span><span class="what">${new Date(x.ts).toLocaleDateString()} · ${x.n}${t('entries')}${x.label ? ' · ' + esc(x.label) : ''}</span><button class="small" data-act="restoreSnap" data-ts="${x.ts}">${t('restore')}</button></li>`).join('')}</ul>` : `<p class="muted small">${t('noSnaps')}</p>`}
+  </div>`;
+}
+
+function logText(e, a) {
+  const g = e.games.find(x => x.id === a.g); const gn = g ? g.name : ''; const R = typeof a.r === 'number' ? ` R${a.r + 1}` : '';
+  const T = id => esc(tname(e, id));
+  switch (a.type) {
+    case 'points': return `${esc(gn)}${R}: ${T(a.t)} ${a.d > 0 ? '+' : ''}${fmt(a.d)}`;
+    case 'winners': return `${esc(gn)}${R}: ${t('winner')} → ${a.teams.length ? a.teams.map(T).join(', ') : t('noWinner')}`;
+    case 'placement': return `${esc(gn)}${R}: ${a.order.map((gr, i) => gr.map(T).join('=')).join(' > ') || '—'}`;
+    case 'value': return `${esc(gn)}${R}: ${T(a.t)} = ${a.v == null ? '—' : fmt(a.v)}`;
+    case 'target': return `${esc(gn)}${R}: ${t('targetVal')} = ${a.v == null ? '—' : fmt(a.v)}`;
+    case 'out': return `${esc(gn)}: ${T(a.t)} ✕${a.same ? ` (${t('tiedWith')})` : ''}`;
+    case 'bracketStart': return `${esc(gn)}: ${t('startBracket')}`;
+    case 'matchWin': return `${esc(gn)}: ${T(a.t)} ✓ (${a.m})`;
+    case 'finish': return `${esc(gn)}: ${t('finishGame')}`;
+    case 'reopen': return `${esc(gn)}: ${t('reopen')}`;
+    case 'adjust': return `${t('adj')}: ${T(a.t)} ${a.d > 0 ? '+' : ''}${fmt(a.d)} ${a.why ? '· ' + esc(a.why) : ''}`;
+    case 'clearRound': return `${esc(gn)}${R}: ${t('resetRound')}`;
+    case 'resetGame': return `${esc(gn)}: ${t('resetGame')}`;
+  }
+  return a.type;
+}
+function vLog(e) {
+  const list = [...e.actions].reverse();
+  return `<div class="stack"><h1>${t('log')}</h1><div class="panel">
+    ${list.length ? `<ul class="loglist">${list.map(a => `<li><span class="when">${new Date(a.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span><span class="what">${logText(e, a)}</span><button class="ghost danger small" data-act="rmAct" data-id="${a.id}">${t('del')}</button></li>`).join('')}</ul>` : `<div class="empty">${t('logEmpty')}</div>`}
+  </div></div>`;
+}
+
+/* ---------- event handling ---------- */
+function curGame() { return ev().games.find(x => x.id === ui.gameId); }
+function setPath(obj, path, val) { const ks = path.split('.'); let o = obj; ks.slice(0, -1).forEach(k => o = o[k]); o[ks[ks.length - 1]] = val; }
+const numOrNull = v => v === '' || v == null || isNaN(Number(v)) ? null : Number(v);
+
+const H = {
+  nav: d => { ui.view = d.v; ui.proj = null; render(); },
+  lang: () => { LANG = LANG === 'ko' ? 'en' : 'ko'; localStorage.setItem(STORE + '.lang', LANG); render(); },
+  newEvent: d => { newEvent(d.k); ui.view = 'games'; render(); },
+  openEvent: d => { db.cur = d.id; persist(); ui.view = 'games'; render(); },
+  copyEvent: d => { const s = db.events.find(x => x.id === d.id); const c = JSON.parse(JSON.stringify(s)); c.id = uid(); c.actions = []; c.created = Date.now(); c.name = s.name + ' (copy)'; db.events.unshift(c); db.cur = c.id; persist(); ui.view = 'games'; render(); },
+  delEvent: d => modal(`<p>${t('confirmDel')}</p>`, () => { db.events = db.events.filter(x => x.id !== d.id); if (db.cur === d.id) db.cur = null; persist(); render(); }, t('del')),
+  pickImport: () => document.getElementById('importInput').click(),
+  addGame: () => { ui.edit = newGame(ev(), null); ui.edit.name = ''; ui.view = 'editgame'; render(); },
+  editGame: d => { ui.edit = JSON.parse(JSON.stringify(ev().games.find(x => x.id === d.id))); ui.view = 'editgame'; render(); },
+  tpl: d => { const n = newGame(ev(), d.k); n.id = ui.edit.id; ui.edit = n; render(); },
+  cancelEdit: () => { ui.view = ui.gameId && ev().games.some(g => g.id === ui.gameId) && ui.prev === 'play' ? 'play' : 'games'; render(); },
+  saveGame: () => {
+    const e = ev(), g = ui.edit; if (!g.name.trim()) g.name = t('method.' + g.method);
+    const i = e.games.findIndex(x => x.id === g.id); if (i >= 0) e.games[i] = g; else e.games.push(g);
+    persist(); toast(t('saved')); ui.gameId = g.id; ui.round = 0; ui.view = 'play'; render();
+  },
+  clearGame: () => modal(`<p>${t('confirmDel')}</p>`, () => { const e = ev(); e.actions = e.actions.filter(a => a.g !== ui.edit.id); persist(); render(); }, t('del')),
+  delGame: () => modal(`<p>${t('confirmDel')}</p>`, () => { const e = ev(); e.games = e.games.filter(x => x.id !== ui.edit.id); e.actions = e.actions.filter(a => a.g !== ui.edit.id); persist(); ui.view = 'games'; render(); }, t('del')),
+  moveGame: d => { const e = ev(); const i = e.games.findIndex(x => x.id === d.id), j = i + Number(d.d); [e.games[i], e.games[j]] = [e.games[j], e.games[i]]; persist(); render(); },
+  play: d => { ui.gameId = d.id; ui.round = 0; ui.tie = false; ui.same = false; ui.view = 'play'; ui.prev = 'play';
+    const g = curGame(), c = Core.compute(ev(), g); // jump to first empty round
+    if (Core.ROUNDED.includes(g.method)) { let r = 0; while (r < c.nRounds && Core.roundFilled(g, c, r)) r++; ui.round = g.rounds.mode === 'open' ? r : Math.min(r, c.nRounds - 1); }
+    render(); },
+  round: d => { ui.round = Number(d.r); render(); },
+  undo: () => { if (ui.view === 'play') undoGame(ui.gameId); },
+  pts: d => act({ g: ui.gameId, type: 'points', r: ui.round, t: d.t, d: Number(d.d) }),
+  win: d => {
+    const g = curGame(), c = Core.compute(ev(), g); const cur = c.info.per[ui.round] || [];
+    let teams = cur.includes(d.t) ? cur.filter(x => x !== d.t) : (g.opts.multi ? [...cur, d.t] : [d.t]);
+    act({ g: g.id, type: 'winners', r: ui.round, teams });
+    if (!g.opts.multi && teams.length && g.rounds.mode !== 'single') { const c2 = Core.compute(ev(), g); if (ui.round < c2.nRounds - 1 || g.rounds.mode === 'open') { ui.round++; render(); } }
+  },
+  place: d => {
+    const g = curGame(), c = Core.compute(ev(), g); let order = (c.info.per[ui.round] || []).map(x => [...x]);
+    if (order.some(gr => gr.includes(d.t))) order = order.map(gr => gr.filter(x => x !== d.t)).filter(gr => gr.length);
+    else if (ui.tie && order.length) order[order.length - 1].push(d.t);
+    else order.push([d.t]);
+    ui.tie = false; act({ g: g.id, type: 'placement', r: ui.round, order });
+  },
+  clearRound: () => act({ g: ui.gameId, type: 'clearRound', r: ui.round }, t('resetRound')),
+  resetGame: () => modal(`<p>${t('resetGameQ')}</p>`, () => act({ g: ui.gameId, type: 'resetGame' }, t('resetGame')), t('resetGame')),
+  prevGame: () => { const e = ev(), i = e.games.findIndex(x => x.id === ui.gameId); if (i > 0) H.play({ id: e.games[i - 1].id }); },
+  nextGame: () => {
+    const e = ev(), g = curGame(), i = e.games.indexOf(g);
+    const go = () => { if (i < e.games.length - 1) H.play({ id: e.games[i + 1].id }); else { ui.view = 'results'; render(); window.scrollTo(0, 0); } };
+    if (Core.isFinished(e, g)) return go();
+    const c = Core.compute(e, g);
+    modal2(`<p><b>${esc(g.name)}</b></p><p>${t('notFinishedQ')}</p>${Core.isComplete(e, g, c) ? '' : `<p class="muted small">${t('incomplete2')}</p>`}`,
+      [{ label: t('cancel') }, { label: t('skipFinish'), fn: go }, { label: t('finishNext'), cls: 'primary', fn: () => { doFinish(g); go(); } }]);
+  },
+  runFlow: () => { const e = ev(); const g = e.games.find(x => !Core.isFinished(e, x)); if (g) H.play({ id: g.id }); else H.results(); },
+  results: () => { ui.view = 'results'; render(); window.scrollTo(0, 0); },
+  connectFS: () => connectFS(),
+  resumeFS: () => resumeFS(),
+  restoreSnap: d => modal(`<p>${t('restoreQ')}</p>`, () => {
+    const x = getSnaps().find(y => String(y.ts) === d.ts); if (!x) return;
+    snapshot(t('beforeRestore')); const data = JSON.parse(x.data); const i = db.events.findIndex(y => y.id === data.id);
+    if (i >= 0) db.events[i] = data; else db.events.unshift(data); db.cur = data.id; persist(); toast(t('restore')); render();
+  }, t('restore')),
+  out: d => { act({ g: ui.gameId, type: 'out', t: d.t, same: ui.same }); ui.same = false; render(); },
+  startBracket: () => {
+    const e = ev(), g = curGame(); let seeds = e.teams.map(x => x.id); const sel = document.querySelector('[data-act=seedSel]');
+    if (sel) { g.opts.seed = sel.value; persist(); }
+    if (g.opts.seed === 'random') seeds.sort(() => Math.random() - .5);
+    if (g.opts.seed === 'stand') seeds = Core.standings(e, true).rows.map(r => r.tid);
+    if (g.opts.seed === 'manual') {
+      const slots = initSlots(e); if (!slotsValid(e, slots)) return toast(t('slotErr'));
+      return act({ g: g.id, type: 'bracketStart', seeds: slots.filter(Boolean), slots: [...slots] });
+    }
+    act({ g: g.id, type: 'bracketStart', seeds });
+  },
+  match: d => act({ g: ui.gameId, type: 'matchWin', m: d.m, t: d.t }),
+  finish: () => {
+    const e = ev(), g = curGame(), c = Core.compute(e, g);
+    const go = () => doFinish(g);
+    if (!Core.isComplete(e, g, c)) modal(`<p>${t('incomplete')}</p>`, go, t('finishGame')); else go();
+  },
+  reopen: () => act({ g: ui.gameId, type: 'reopen' }, t('reopen')),
+  addAdj: () => {
+    const d = numOrNull(document.getElementById('adjD').value); if (d == null || d === 0) return document.getElementById('adjD').focus();
+    act({ type: 'adjust', t: document.getElementById('adjT').value, d, why: document.getElementById('adjR').value.trim() });
+  },
+  rmAct: d => removeAction(d.id),
+  proj: () => { ui.proj = { reveal: null }; render(); },
+  projReveal: () => { const n = ev().teams.length; ui.proj.reveal = ui.proj.reveal == null || ui.proj.reveal >= n ? 1 : ui.proj.reveal + 1; render(); },
+  projAll: () => { ui.proj.reveal = null; render(); },
+  projClose: () => { ui.proj = null; render(); },
+  addTeam: () => { const e = ev(); const i = e.teams.length; e.teams.push({ id: uid(), name: LANG === 'ko' ? `${i + 1}조` : `Team ${i + 1}`, color: COLORS[i % COLORS.length] }); if (e.table.length < e.teams.length) e.table.push(0); persist(); render(); },
+  delTeam: d => modal(`<p>${t('confirmDel')}</p><p class="muted small">${t('teamsChanged')}</p>`, () => { const e = ev(); e.teams = e.teams.filter(x => x.id !== d.t); persist(); render(); }, t('del')),
+  applyAll: () => { const e = ev(); e.games.forEach(g => { if (g.reward.mode === 'rank') g.reward.table = [...e.table]; }); persist(); toast(t('saved')); },
+  backup: () => downloadBackup(),
+  exportX: () => exportXlsx(ev()),
+  genRng: () => {
+    const r = ui.rngIn; let lo = Math.ceil(Number(r.min)), hi = Math.floor(Number(r.max)), n = Math.max(1, Math.min(500, Math.floor(Number(r.n) || 1)));
+    if (isNaN(lo) || isNaN(hi)) return; if (lo > hi) [lo, hi] = [hi, lo];
+    const span = hi - lo + 1; if (r.uniq && n > span) return toast(t('rangeErr'));
+    const rnd = () => lo + Math.floor(Math.random() * span); const out = [];
+    if (r.uniq) { const set = new Set(); while (set.size < n) set.add(rnd()); out.push(...set); } else for (let i = 0; i < n; i++) out.push(rnd());
+    ui.rngOut.unshift(out); ui.rngOut = ui.rngOut.slice(0, 10); render();
+  },
+  shuffle: () => { const a = ev().teams.map(x => x.id); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } ui.shuffled = a; render(); },
+  mkTourney: d => { const e = ev(); const g = newGame(e, 'tourney'); g.opts.seed = d.s; e.games.push(g); persist(); ui.slots = null; H.play({ id: g.id }); },
+};
+function doFinish(g) {
+  act({ g: g.id, type: 'finish' }, t('finished'));
+  snapshot(t('gameEnd') + ': ' + g.name);
+  if (db.autoDl !== false && FS.state !== 'on') downloadBackup();
+}
+function moveTo(id, to) {
+  const e = ev(); const i = e.games.findIndex(x => x.id === id); if (i < 0) return;
+  to = Math.max(0, Math.min(e.games.length - 1, to)); if (to === i) return render();
+  const [g] = e.games.splice(i, 1); e.games.splice(to, 0, g); persist(); render();
+}
+const C = { // change handlers (inputs)
+  setOrder: (d, el) => moveTo(d.id, (parseInt(el.value, 10) || 1) - 1),
+  autoDl: (d, el) => { db.autoDl = el.checked; persist(); },
+  setPts: (d, el) => { const g = curGame(), c = Core.compute(ev(), g); const cur = (c.info.per[ui.round] || {})[d.t] || 0; const v = numOrNull(el.value) ?? 0; if (v !== cur) act({ g: g.id, type: 'points', r: ui.round, t: d.t, d: v - cur }); },
+  setVal: (d, el) => act({ g: ui.gameId, type: 'value', r: ui.round, t: d.t, v: numOrNull(el.value) }),
+  setTarget: (d, el) => act({ g: ui.gameId, type: 'target', r: ui.round, v: numOrNull(el.value) }),
+  tie: (d, el) => { ui.tie = el.checked; },
+  same: (d, el) => { ui.same = el.checked; },
+  live: (d, el) => { ui.live = el.checked; render(); },
+  seedSel: (d, el) => { curGame().opts.seed = el.value; persist(); render(); },
+  slot: (d, el) => { ui.slots[Number(d.i)] = el.value || null; render(); },
+  rng: (d, el) => { ui.rngIn[d.f] = el.type === 'checkbox' ? el.checked : el.value; },
+  evName: (d, el) => { ev().name = el.value; persist(); render(); },
+  tName: (d, el) => { ev().teams.find(x => x.id === d.t).name = el.value; persist(); },
+  tColor: (d, el) => { ev().teams.find(x => x.id === d.t).color = el.value; persist(); },
+  tbl: (d, el) => { ev().table[Number(d.i)] = numOrNull(el.value) ?? 0; persist(); },
+  ef: (d, el) => {
+    const g = ui.edit; let v = el.type === 'checkbox' ? el.checked : el.value;
+    if (el.type === 'number') v = numOrNull(v) ?? 0;
+    if (d.f.startsWith('reward.table.')) { g.reward.table[Number(d.f.split('.')[2])] = v; }
+    else setPath(g, d.f, v);
+    if (d.f === 'method' && !Core.ROUNDED.includes(v) && g.reward.mode === 'raw') g.reward.mode = 'rank';
+    if (d.f === 'opts.dir' && v !== 'high' && g.method === 'measure' && g.reward.mode === 'raw') g.reward.mode = 'rank';
+    if (d.f === 'method' && g.method === 'placement' && g.reward.mode === 'raw') g.reward.mode = 'rank';
+    if (el.type !== 'text') render();
+  },
+};
+
+document.addEventListener('click', e2 => {
+  const el = e2.target.closest('[data-act]'); if (!el || el.tagName === 'INPUT' || el.tagName === 'SELECT') return;
+  const f = H[el.dataset.act]; if (f) { e2.preventDefault(); f(el.dataset, el); }
+});
+document.addEventListener('change', e2 => {
+  const el = e2.target;
+  if (el.id === 'importInput') return importFile(el.files[0]);
+  const f = C[el.dataset.act]; if (f) f(el.dataset, el);
+});
+document.addEventListener('keydown', e2 => {
+  if (ui.proj) { if (e2.key === 'Escape') H.projClose(); if (e2.key === ' ' || e2.key === 'ArrowRight') { e2.preventDefault(); H.projReveal(); } return; }
+  const tag = e2.target.tagName;
+  if ((e2.ctrlKey || e2.metaKey) && e2.key.toLowerCase() === 'z' && tag !== 'INPUT') { e2.preventDefault(); H.undo(); }
+  if (e2.key === 'Enter' && tag === 'INPUT' && e2.target.type === 'number') e2.target.blur();
+  if (e2.key === 'Enter' && e2.target.id === 'adjR') H.addAdj();
+});
+
+/* drag to reorder games (grab the ⠿ handle) */
+document.addEventListener('mousedown', e2 => { const gr = e2.target.closest('[data-grip]'); if (gr) gr.closest('.gcard').draggable = true; });
+document.addEventListener('mouseup', () => { if (!ui.drag) document.querySelectorAll('.gcard[draggable=true]').forEach(x => x.draggable = false); });
+document.addEventListener('dragstart', e2 => { const c = e2.target.closest && e2.target.closest('.gcard'); if (!c) return; ui.drag = c.dataset.gid; e2.dataTransfer.effectAllowed = 'move'; e2.dataTransfer.setData('text/plain', ui.drag); setTimeout(() => c.classList.add('dragging')); });
+document.addEventListener('dragover', e2 => { const c = e2.target.closest && e2.target.closest('.gcard'); if (!c || !ui.drag) return; e2.preventDefault();
+  document.querySelectorAll('.gcard.over').forEach(x => x !== c && x.classList.remove('over')); if (c.dataset.gid !== ui.drag) c.classList.add('over'); });
+document.addEventListener('drop', e2 => { const c = e2.target.closest && e2.target.closest('.gcard'); if (!c || !ui.drag) return; e2.preventDefault();
+  const id = ui.drag; ui.drag = null; moveTo(id, ev().games.findIndex(g => g.id === c.dataset.gid)); });
+document.addEventListener('dragend', () => { ui.drag = null; document.querySelectorAll('.gcard').forEach(x => { x.draggable = false; x.classList.remove('over', 'dragging'); }); });
+
+function importFile(f) {
+  if (!f) return; const rd = new FileReader();
+  rd.onload = () => { try {
+    const j = JSON.parse(rd.result); const list = Array.isArray(j.events) ? j.events : [j];
+    if (!list.length || list.some(e => !e.teams || !e.games || !e.actions)) throw 0;
+    for (const e of list) { if (db.events.some(x => x.id === e.id)) e.id = uid(); db.events.unshift(e); }
+    db.cur = list[0].id; persist(true); ui.view = 'games'; toast(t('importOk')); render();
+  } catch { toast(t('importFail')); } };
+  rd.readAsText(f);
+}
+function download(name, blob) {
+  name = name.replace(/[\\/:*?"<>|]/g, '_');
+  if (NATIVE) { const r = new FileReader(); r.onload = () => toNative({ type: 'file', name, b64: String(r.result).split(',')[1] }); r.readAsDataURL(blob); return; }
+  return downloadBrowser(name, blob);
+}
+function downloadBrowser(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name.replace(/[\\/:*?"<>|]/g, '_'); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+
+/* ---------- Excel export: minimal .xlsx writer (stored zip) ---------- */
+function exportXlsx(e) {
+  const s = Core.standings(e, false);
+  const sheets = [];
+  sheets.push({ name: t('overall'), rows: [[t('rankCol'), t('team'), ...e.games.map(g => g.name), t('adj'), t('total')],
+    ...s.rows.map(r => [r.rank, tname(e, r.tid), ...e.games.map(g => s.per[g.id].counted ? s.per[g.id].pts[r.tid] : ''), s.adj[r.tid], s.total[r.tid]])] });
+  for (const g of e.games) {
+    const c = Core.compute(e, g), rw = Core.reward(e, g, c);
+    const rows = [[g.name], [describe(g)], []];
+    if (Core.ROUNDED.includes(g.method)) {
+      rows.push([t('team'), ...Array.from({ length: c.nRounds }, (_, i) => 'R' + (i + 1)), t('score'), t('rankCol'), t('reward')]);
+      for (const tm of e.teams) {
+        const rr = c.rows.find(x => x.tid === tm.id);
+        const cells = Array.from({ length: c.nRounds }, (_, r) => {
+          const p = c.info.per[r]; if (!p) return '';
+          if (g.method === 'winner') return p.includes(tm.id) ? 1 : 0;
+          if (g.method === 'placement') { let pos = 1; for (const gr of p) { if (gr.includes(tm.id)) return pos; pos += gr.length; } return ''; }
+          return p[tm.id] ?? '';
+        });
+        rows.push([tm.name, ...cells, rr.score ?? '', rr.score == null ? '' : rr.rank, rw[tm.id]]);
+      }
+    } else {
+      rows.push([t('rankCol'), t('team'), t('reward')]);
+      for (const r of c.rows) rows.push([r.score == null ? '' : r.rank, tname(e, r.tid), rw[r.tid]]);
+    }
+    rows.push([], [c.finished ? t('finished') : t('inProgress')]);
+    sheets.push({ name: g.name, rows });
+  }
+  sheets.push({ name: t('log'), rows: [['Time', 'Entry'], ...e.actions.map(a => [new Date(a.ts).toLocaleString(), logText(e, a).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")])] });
+  download(`${e.name}.xlsx`, buildXlsx(sheets));
+}
+function buildXlsx(sheets) {
+  const x = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+  const col = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  const used = new Set();
+  const names = sheets.map((sh, i) => { let n = String(sh.name || 'Sheet').replace(/[\[\]:*?\/\\]/g, ' ').slice(0, 28).trim() || 'Sheet'; let b = n, k = 2; while (used.has(n.toLowerCase())) n = b.slice(0, 26) + ' ' + k++; used.add(n.toLowerCase()); return n; });
+  const files = [];
+  files.push(['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`]);
+  files.push(['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`]);
+  files.push(['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n, i) => `<sheet name="${x(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`]);
+  files.push(['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}</Relationships>`]);
+  sheets.forEach((sh, i) => {
+    const rows = sh.rows.map((row, r) => `<row r="${r + 1}">${row.map((v, cI) => { const ref = col(cI) + (r + 1); if (v === '' || v == null) return ''; return typeof v === 'number' && isFinite(v) ? `<c r="${ref}"><v>${v}</v></c>` : `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`; }).join('')}</row>`).join('');
+    files.push([`xl/worksheets/sheet${i + 1}.xml`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="22" customWidth="1"/></cols><sheetData>${rows}</sheetData></worksheet>`]);
+  });
+  return zip(files.map(([n, s]) => [n, new TextEncoder().encode(s)]));
+}
+function zip(files) {
+  const crcT = (() => { const tb = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; tb[n] = c >>> 0; } return tb; })();
+  const crc = d => { let c = 0xFFFFFFFF; for (let i = 0; i < d.length; i++) c = crcT[(c ^ d[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const parts = [], central = []; let off = 0;
+  for (const [name, data] of files) {
+    const nb = new TextEncoder().encode(name), c = crc(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint32(14, c, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, nb.length, true);
+    parts.push(new Uint8Array(lh.buffer), nb, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+    ch.setUint32(16, c, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, nb.length, true); ch.setUint32(42, off, true);
+    central.push(new Uint8Array(ch.buffer), nb);
+    off += 30 + nb.length + data.length;
+  }
+  const cSize = central.reduce((s, p) => s + p.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cSize, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+window.__test = { db, buildXlsx, H, ui, ev, moveTo, doFinish };
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
+ui.savedAt = db.events.length ? Date.now() : 0;
+render();
+initFS();
+}
+</script>
+</body>
+</html>
